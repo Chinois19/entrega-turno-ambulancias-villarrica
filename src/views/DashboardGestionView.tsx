@@ -33,7 +33,7 @@ import {
   SunMedium,
   Sun,
   Moon,
-  Clock3
+  SlidersHorizontal
 } from 'lucide-react';
 import jsPDF from 'jspdf';
 
@@ -482,13 +482,13 @@ export const DashboardGestionView: React.FC = () => {
         </div>
       </div>
 
-      {/* Desglose y Trazabilidad por Tipo de Turno (Filtro interactivo en 1 clic) */}
+      {/* Panel de Filtros por Tipo de Turno (Filtro interactivo en 1 clic) */}
       <div className="clinical-card rounded-2xl p-5 space-y-3.5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Clock3 className="w-4 h-4 text-sky-600 dark:text-sky-400" />
+            <SlidersHorizontal className="w-4 h-4 text-sky-600 dark:text-sky-400" />
             <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-              Distribución y Trazabilidad por Tipo de Turno
+              Panel de Filtros
             </h3>
           </div>
           <button
