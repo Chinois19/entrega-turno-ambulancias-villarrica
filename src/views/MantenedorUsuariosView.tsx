@@ -9,15 +9,17 @@ import {
   saveRutLookup, 
   eliminarCuentaUsuario, 
   reactivarCuentaUsuario, 
-  verificarRutBloqueado 
+  verificarRutBloqueado,
+  propagarCambioNombreUsuario
 } from '../firebase/firestoreService';
 import {
   validateRut,
   formatRut,
   rutToAuthEmail,
   formatProperName,
-  toUpperNameInput,
-  validateFullNameWords,
+  sanitizeNamePartInput,
+  validateStructuredName,
+  splitFullNameParts,
   sha256Hash,
   encryptPassword,
   decryptPassword
@@ -69,7 +71,10 @@ export const MantenedorUsuariosView: React.FC = () => {
 
   // Modal para Modificar Funcionario / Roles / Credenciales
   const [userToEdit, setUserToEdit] = useState<AppUser | null>(null);
-  const [editNombre, setEditNombre] = useState('');
+  const [editNombres, setEditNombres] = useState('');
+  const [editApellidoPaterno, setEditApellidoPaterno] = useState('');
+  const [editApellidoMaterno, setEditApellidoMaterno] = useState('');
+  const [editPropagarRetroactivo, setEditPropagarRetroactivo] = useState(true);
   const [editRut, setEditRut] = useState('');
   const [editEmail, setEditEmail] = useState('');
   const [editRol, setEditRol] = useState<UserRole>('conductor');
@@ -81,18 +86,24 @@ export const MantenedorUsuariosView: React.FC = () => {
   const [editCopied, setEditCopied] = useState(false);
   const [editSaving, setEditSaving] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
+  const [statusNotice, setStatusNotice] = useState<string | null>(null);
 
   // Modal para Eliminar Cuenta (Baja definitiva de nómina)
   const [userToDelete, setUserToDelete] = useState<AppUser | null>(null);
   const [motivoEliminacion, setMotivoEliminacion] = useState('Término de funciones / Desvinculación laboral');
   const [deletingLoading, setDeletingLoading] = useState(false);
 
-  // Formulario nuevo usuario
-  const [nombre, setNombre] = useState('');
+  // Formulario nuevo usuario (3 campos obligatorios: Nombres + Apellido Paterno + Apellido Materno)
+  const [nombres, setNombres] = useState('');
+  const [apellidoPaterno, setApellidoPaterno] = useState('');
+  const [apellidoMaterno, setApellidoMaterno] = useState('');
   const [rut, setRut] = useState('');
   const [email, setEmail] = useState('');
   const [rol, setRol] = useState<UserRole>('conductor');
   const [cargo, setCargo] = useState('');
+
+  const nombreCompletoPreview = formatProperName(`${nombres} ${apellidoPaterno} ${apellidoMaterno}`);
+  const editNombreCompletoPreview = formatProperName(`${editNombres} ${editApellidoPaterno} ${editApellidoMaterno}`);
 
   // Clave provisoria generada y confirmación de correo
   const [generatedPassword, setGeneratedPassword] = useState<string | null>(null);
@@ -144,7 +155,9 @@ export const MantenedorUsuariosView: React.FC = () => {
   };
 
   const handleOpenCreate = () => {
-    setNombre('');
+    setNombres('');
+    setApellidoPaterno('');
+    setApellidoMaterno('');
     setRut('');
     setEmail('');
     setRol('conductor');
@@ -223,13 +236,9 @@ export const MantenedorUsuariosView: React.FC = () => {
     setErrorMsg(null);
     setEmailSentTo(null);
 
-    if (!nombre.trim()) {
-      setErrorMsg('El nombre del funcionario es requerido.');
-      return;
-    }
-
-    if (!validateFullNameWords(nombre)) {
-      setErrorMsg('El nombre debe incluir al menos un nombre y dos apellidos (mínimo 3 palabras, ej: Aldo Balladares González).');
+    const nameCheck = validateStructuredName(nombres, apellidoPaterno, apellidoMaterno);
+    if (!nameCheck.valid) {
+      setErrorMsg(nameCheck.error || 'Debe ingresar Nombres, Apellido Paterno y Apellido Materno.');
       return;
     }
 
@@ -238,7 +247,7 @@ export const MantenedorUsuariosView: React.FC = () => {
       return;
     }
 
-    const normalizedNombre = formatProperName(nombre);
+    const normalizedNombre = nameCheck.fullName;
     const cleanRut = formatRut(rut);
     const cleanedDigits = cleanRut.replace(/[^0-9kK]/g, '').toLowerCase();
 
@@ -332,8 +341,12 @@ export const MantenedorUsuariosView: React.FC = () => {
 
   // ─── Modal de Edición / Modificación de Roles y Credenciales ───────────────
   const handleOpenEditModal = (u: AppUser) => {
+    const parts = splitFullNameParts(u.nombre);
     setUserToEdit(u);
-    setEditNombre(u.nombre);
+    setEditNombres(parts.nombres);
+    setEditApellidoPaterno(parts.apellidoPaterno);
+    setEditApellidoMaterno(parts.apellidoMaterno);
+    setEditPropagarRetroactivo(true);
     setEditRut(u.rut);
     setEditEmail(u.email || '');
     setEditRol(u.rol);
@@ -367,21 +380,28 @@ export const MantenedorUsuariosView: React.FC = () => {
     setEditError(null);
     setEditEmailSentTo(null);
 
-    if (!editNombre.trim()) {
-      setEditError('El nombre completo es requerido.');
+    const candidateFullName = formatProperName(`${editNombres} ${editApellidoPaterno} ${editApellidoMaterno}`);
+    const prevFullName = formatProperName(userToEdit.nombre);
+    const isNameChanged = candidateFullName !== prevFullName;
+
+    if (!candidateFullName) {
+      setEditError('El nombre del funcionario es requerido.');
       return;
     }
 
-    // Al editar se permite conservar el nombre previo si ya tenía menos palabras
-    const isNameChanged = editNombre.trim() !== userToEdit.nombre.trim();
-    if (isNameChanged && !validateFullNameWords(editNombre)) {
-      setEditError('Al modificar el nombre debe incluir al menos un nombre y dos apellidos (mínimo 3 palabras, ej: Aldo Balladares González).');
-      return;
+    // Siempre exige Nombres + Apellido Paterno + Apellido Materno al modificar el nombre
+    let normalizedNombre = prevFullName;
+    if (isNameChanged) {
+      const nameCheck = validateStructuredName(editNombres, editApellidoPaterno, editApellidoMaterno);
+      if (!nameCheck.valid) {
+        setEditError(nameCheck.error || 'Debe ingresar Nombres, Apellido Paterno y Apellido Materno.');
+        return;
+      }
+      normalizedNombre = nameCheck.fullName;
     }
 
     setEditSaving(true);
     try {
-      const normalizedNombre = formatProperName(editNombre);
       const cleanRut = formatRut(editRut || userToEdit.rut);
       const cleanedDigits = cleanRut.replace(/[^0-9kK]/g, '').toLowerCase();
       const hasRealEmail = editEmail.trim().includes('@');
@@ -431,6 +451,17 @@ export const MantenedorUsuariosView: React.FC = () => {
       // Actualizar mapeo en rut_lookup apuntando siempre al authEmail activo en Firebase Auth
       await saveRutLookup(cleanedDigits, finalAuthEmail, normalizedNombre);
 
+      // Si cambió el nombre y está marcada la propagación retroactiva, actualizar historial de turnos y novedades
+      let retroResumen = '';
+      if (isNameChanged && editPropagarRetroactivo) {
+        const res = await propagarCambioNombreUsuario({
+          rut: cleanRut,
+          oldName: userToEdit.nombre,
+          newName: normalizedNombre,
+        });
+        retroResumen = ` Historial actualizado retroactivamente (${res.turnosActualizados} turno(s) y ${res.novedadesActualizadas} novedad(es)).`;
+      }
+
       // Si se asignó nueva clave y el usuario tiene correo personal/institucional registrado, notificar por EmailJS
       if (newTempPass && hasRealEmail) {
         try {
@@ -460,8 +491,14 @@ export const MantenedorUsuariosView: React.FC = () => {
 
       if (newTempPass) {
         setEditGeneratedPassword(newTempPass);
+        if (retroResumen) {
+          setStatusNotice(`Perfil de ${normalizedNombre} actualizado.${retroResumen}`);
+          setTimeout(() => setStatusNotice(null), 6000);
+        }
       } else {
         setUserToEdit(null);
+        setStatusNotice(`Perfil de ${normalizedNombre} actualizado correctamente.${retroResumen}`);
+        setTimeout(() => setStatusNotice(null), 6000);
       }
     } catch (err: any) {
       setEditError(err.message || 'Error al guardar modificaciones del usuario.');
@@ -609,6 +646,22 @@ export const MantenedorUsuariosView: React.FC = () => {
           <span>Ingresar Nuevo Funcionario</span>
         </button>
       </div>
+
+      {statusNotice && (
+        <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-200 text-xs font-semibold flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
+            <span>{statusNotice}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setStatusNotice(null)}
+            className="text-emerald-600 dark:text-emerald-300 hover:text-emerald-900 dark:hover:text-white font-bold px-1"
+          >
+            ✕
+          </button>
+        </div>
+      )}
 
       {/* Selector de Pestañas: Activos vs Eliminados/Historial */}
       <div className="clinical-card flex flex-col sm:flex-row items-center justify-between gap-4 rounded-2xl p-3">
@@ -862,7 +915,7 @@ export const MantenedorUsuariosView: React.FC = () => {
                 <UserCheck className="w-8 h-8 text-emerald-600 dark:text-emerald-400 mx-auto" />
                 <h4 className="font-bold text-emerald-900 dark:text-emerald-200 text-sm">Credenciales y Rol Actualizados</h4>
                 <p className="text-xs text-slate-600 dark:text-slate-300">
-                  Se ha actualizado el perfil de <strong>{editNombre}</strong> con el rol <strong>{editRol.toUpperCase()}</strong>.
+                  Se ha actualizado el perfil de <strong>{editNombreCompletoPreview}</strong> con el rol <strong>{editRol.toUpperCase()}</strong>.
                 </p>
 
                 {editEmailSentTo ? (
@@ -896,7 +949,7 @@ export const MantenedorUsuariosView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => {
-                      const text = `Hola ${editNombre.trim()}, se han actualizado tus credenciales institucionales para el Sistema de Entrega de Turno de Ambulancias - Hospital de Villarrica.\n\n• Rol asignado: ${editRol.toUpperCase()}\n• RUN de acceso: ${editRut}\n• Contraseña: ${editGeneratedPassword}\n\nPuedes ingresar directamente desde tu celular o computador en:\nhttps://entrega-turno-ambulancias.pages.dev`;
+                      const text = `Hola ${editNombreCompletoPreview}, se han actualizado tus credenciales institucionales para el Sistema de Entrega de Turno de Ambulancias - Hospital de Villarrica.\n\n• Rol asignado: ${editRol.toUpperCase()}\n• RUN de acceso: ${editRut}\n• Contraseña: ${editGeneratedPassword}\n\nPuedes ingresar directamente desde tu celular o computador en:\nhttps://entrega-turno-ambulancias.pages.dev`;
                       window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank');
                     }}
                     className="flex-1 py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-all shadow-sm"
@@ -941,20 +994,78 @@ export const MantenedorUsuariosView: React.FC = () => {
                   <input type="text" value={editCargo} onChange={e => setEditCargo(e.target.value)} placeholder="Ej: Conductor SAMU / Traslado" className={`${fieldCls} font-semibold`} />
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {/* Identificación formal: Nombres + Apellido Paterno + Apellido Materno */}
+                <div className="p-3.5 bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700/80 rounded-xl space-y-3">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Nombre Completo</label>
-                    <input type="text" required value={editNombre} onChange={e => setEditNombre(toUpperNameInput(e.target.value))} placeholder="EJ: ALDO BALLADARES GONZÁLEZ" className={`${fieldCls} font-semibold uppercase`} />
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Nombres <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={editNombres}
+                      onChange={e => setEditNombres(sanitizeNamePartInput(e.target.value))}
+                      placeholder="EJ: ALDO ANTONIO"
+                      className={`${fieldCls} font-semibold uppercase`}
+                    />
                   </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                        Apellido Paterno <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={editApellidoPaterno}
+                        onChange={e => setEditApellidoPaterno(sanitizeNamePartInput(e.target.value))}
+                        placeholder="EJ: BALLADARES"
+                        className={`${fieldCls} font-semibold uppercase`}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                        Apellido Materno <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={editApellidoMaterno}
+                        onChange={e => setEditApellidoMaterno(sanitizeNamePartInput(e.target.value))}
+                        placeholder="EJ: GONZALEZ"
+                        className={`${fieldCls} font-semibold uppercase`}
+                      />
+                    </div>
+                  </div>
+                  {editNombreCompletoPreview && (
+                    <div className="text-[11px] text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5">
+                      Nombre oficial: <strong className="text-slate-900 dark:text-white">{editNombreCompletoPreview}</strong>
+                    </div>
+                  )}
+                  {editNombreCompletoPreview !== formatProperName(userToEdit.nombre) && (
+                    <label className="flex items-start gap-2 cursor-pointer select-none pt-0.5">
+                      <input
+                        type="checkbox"
+                        checked={editPropagarRetroactivo}
+                        onChange={e => setEditPropagarRetroactivo(e.target.checked)}
+                        className="w-4 h-4 rounded accent-indigo-600 mt-0.5"
+                      />
+                      <span className="text-[11px] font-semibold text-indigo-800 dark:text-indigo-300 leading-snug">
+                        Actualizar también en entregas de turno y novedades históricas (retroactivo, sin alterar firmas ni credenciales)
+                      </span>
+                    </label>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">RUN / RUT</label>
                     <input type="text" value={editRut} onChange={e => setEditRut(formatRut(e.target.value))} className={`${fieldCls} font-mono font-bold`} />
                   </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Correo Electrónico Institucional</label>
-                  <input type="email" value={editEmail} onChange={e => setEditEmail(e.target.value)} placeholder="correo@redsalud.gob.cl" className={fieldCls} />
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Correo Electrónico Institucional</label>
+                    <input type="email" value={editEmail} onChange={e => setEditEmail(e.target.value)} placeholder="correo@redsalud.gob.cl" className={fieldCls} />
+                  </div>
                 </div>
 
                 <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
@@ -1120,7 +1231,7 @@ export const MantenedorUsuariosView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => {
-                      const text = `Hola ${nombre.trim()}, se ha generado tu cuenta de usuario para el Sistema de Entrega de Turno de Ambulancias - Hospital de Villarrica.\n\n• RUT de acceso: ${rut}\n• Contraseña: ${generatedPassword}\n\nPuedes ingresar directamente desde tu celular o computador en:\nhttps://entrega-turno-ambulancias.pages.dev`;
+                      const text = `Hola ${nombreCompletoPreview}, se ha generado tu cuenta de usuario para el Sistema de Entrega de Turno de Ambulancias - Hospital de Villarrica.\n\n• RUT de acceso: ${rut}\n• Contraseña: ${generatedPassword}\n\nPuedes ingresar directamente desde tu celular o computador en:\nhttps://entrega-turno-ambulancias.pages.dev`;
                       window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank');
                     }}
                     className="flex-1 py-2.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-all shadow-sm"
@@ -1135,11 +1246,53 @@ export const MantenedorUsuariosView: React.FC = () => {
               </div>
             ) : (
               <form onSubmit={handleCreateUser} className="space-y-3.5">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Nombre Completo <span className="text-slate-400 font-normal">(al menos un nombre y dos apellidos)</span>
-                  </label>
-                  <input type="text" required value={nombre} onChange={e => setNombre(toUpperNameInput(e.target.value))} placeholder="EJ: MARCELO POBLETE VEGA" className={`${fieldCls} font-semibold uppercase`} />
+                <div className="p-3.5 bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700/80 rounded-xl space-y-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Nombres <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={nombres}
+                      onChange={e => setNombres(sanitizeNamePartInput(e.target.value))}
+                      placeholder="EJ: ALDO ANTONIO"
+                      className={`${fieldCls} font-semibold uppercase`}
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                        Apellido Paterno <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={apellidoPaterno}
+                        onChange={e => setApellidoPaterno(sanitizeNamePartInput(e.target.value))}
+                        placeholder="EJ: BALLADARES"
+                        className={`${fieldCls} font-semibold uppercase`}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                        Apellido Materno <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={apellidoMaterno}
+                        onChange={e => setApellidoMaterno(sanitizeNamePartInput(e.target.value))}
+                        placeholder="EJ: GONZALEZ"
+                        className={`${fieldCls} font-semibold uppercase`}
+                      />
+                    </div>
+                  </div>
+                  {nombreCompletoPreview && (
+                    <div className="text-[11px] text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5">
+                      Nombre oficial a registrar: <strong className="text-slate-900 dark:text-white">{nombreCompletoPreview}</strong>
+                    </div>
+                  )}
                 </div>
 
                 <div>

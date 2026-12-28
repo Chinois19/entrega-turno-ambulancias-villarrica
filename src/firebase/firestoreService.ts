@@ -495,6 +495,76 @@ export async function consolidarParTurnos(
 }
 
 /**
+ * Propagate an official user name change retroactively across historical
+ * `entregas_turno` and `novedades` documents without altering signatures,
+ * RUTs, checklists, or credentials.
+ */
+export async function propagarCambioNombreUsuario(params: {
+  rut: string;
+  oldName: string;
+  newName: string;
+}): Promise<{ turnosActualizados: number; novedadesActualizadas: number }> {
+  const cleanTargetRut = (params.rut || "").replace(/[^0-9kK]/g, "").toUpperCase();
+  const normalizeText = (s?: string) =>
+    (s || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .trim()
+      .replace(/\s+/g, " ")
+      .toLowerCase();
+
+  const oldNormalized = normalizeText(params.oldName);
+  const targetName = formatProperName(params.newName);
+  if (!targetName) return { turnosActualizados: 0, novedadesActualizadas: 0 };
+
+  const matchesSig = (sig?: { nombre?: string; rut?: string }) => {
+    if (!sig) return false;
+    if (cleanTargetRut && (sig.rut || "").replace(/[^0-9kK]/g, "").toUpperCase() === cleanTargetRut) {
+      return true;
+    }
+    return Boolean(oldNormalized && normalizeText(sig.nombre) === oldNormalized);
+  };
+
+  let turnosActualizados = 0;
+  const tSnap = await getDocs(collection(db, "entregas_turno"));
+  for (const d of tSnap.docs) {
+    const t = d.data() as TurnoEntrega;
+    const patch: Record<string, string> = {};
+    if (matchesSig(t.conductorSaliente) && t.conductorSaliente?.nombre !== targetName) {
+      patch["conductorSaliente.nombre"] = targetName;
+    }
+    if (matchesSig(t.conductorEntrante) && t.conductorEntrante?.nombre !== targetName) {
+      patch["conductorEntrante.nombre"] = targetName;
+    }
+    if (matchesSig(t.tensSaliente) && t.tensSaliente?.nombre !== targetName) {
+      patch["tensSaliente.nombre"] = targetName;
+    }
+    if (matchesSig(t.tensEntrante) && t.tensEntrante?.nombre !== targetName) {
+      patch["tensEntrante.nombre"] = targetName;
+    }
+    if (oldNormalized && normalizeText(t.creadoPor) === oldNormalized && t.creadoPor !== targetName) {
+      patch["creadoPor"] = targetName;
+    }
+    if (Object.keys(patch).length > 0) {
+      await updateDoc(doc(db, "entregas_turno", d.id), patch);
+      turnosActualizados += 1;
+    }
+  }
+
+  let novedadesActualizadas = 0;
+  const nSnap = await getDocs(collection(db, "novedades"));
+  for (const d of nSnap.docs) {
+    const n = d.data() as Novedad;
+    if (oldNormalized && normalizeText(n.reportadoPor) === oldNormalized && n.reportadoPor !== targetName) {
+      await updateDoc(doc(db, "novedades", d.id), { reportadoPor: targetName });
+      novedadesActualizadas += 1;
+    }
+  }
+
+  return { turnosActualizados, novedadesActualizadas };
+}
+
+/**
  * Save a turno using merge:true — critical for multi-role workflows.
  * Conductor saves first. TENS later updates the same document without
  * overwriting conductor data. Also validates required fields before saving.

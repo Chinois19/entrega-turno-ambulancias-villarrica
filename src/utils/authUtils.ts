@@ -172,6 +172,109 @@ export function toUpperNameInput(rawValue: string): string {
 }
 
 /**
+ * Sanitizes a structured name field (Nombres / Apellido Paterno / Apellido Materno):
+ * keeps uppercase Spanish letters, spaces, hyphens and apostrophes; strips digits.
+ */
+export function sanitizeNamePartInput(rawValue: string): string {
+  return (rawValue || '')
+    .toLocaleUpperCase('es-CL')
+    .replace(/[^A-ZÁÉÍÓÚÜÑ\s'-]/g, '')
+    .replace(/\s{2,}/g, ' ');
+}
+
+/**
+ * Validates that Nombres, Apellido Paterno and Apellido Materno are all provided
+ * with at least 2 real letters each, and returns the unified official uppercase full name.
+ */
+export function validateStructuredName(
+  nombres: string,
+  apellidoPaterno: string,
+  apellidoMaterno: string
+): { valid: boolean; error?: string; fullName: string } {
+  const n = formatProperName(nombres);
+  const ap = formatProperName(apellidoPaterno);
+  const am = formatProperName(apellidoMaterno);
+
+  const letterCount = (s: string) => (s.match(/[A-ZÁÉÍÓÚÜÑ]/g) || []).length;
+
+  if (!n || letterCount(n) < 2) {
+    return {
+      valid: false,
+      error: 'Debe ingresar al menos un nombre válido (mínimo 2 letras).',
+      fullName: '',
+    };
+  }
+  if (!ap || letterCount(ap) < 2) {
+    return {
+      valid: false,
+      error: 'Debe ingresar el Apellido Paterno completo (mínimo 2 letras).',
+      fullName: '',
+    };
+  }
+  if (!am || letterCount(am) < 2) {
+    return {
+      valid: false,
+      error: 'Debe ingresar el Apellido Materno completo (mínimo 2 letras).',
+      fullName: '',
+    };
+  }
+
+  return {
+    valid: true,
+    fullName: formatProperName(`${n} ${ap} ${am}`),
+  };
+}
+
+/**
+ * Splits an existing full name into { nombres, apellidoPaterno, apellidoMaterno },
+ * recognizing common Chilean compound surnames (e.g., SAN MARTIN, DE LA FUENTE, DEL RIO).
+ */
+export function splitFullNameParts(fullName?: string): {
+  nombres: string;
+  apellidoPaterno: string;
+  apellidoMaterno: string;
+} {
+  const cleaned = formatProperName(fullName);
+  if (!cleaned) {
+    return { nombres: '', apellidoPaterno: '', apellidoMaterno: '' };
+  }
+
+  const rawWords = cleaned.split(' ').filter(Boolean);
+  if (rawWords.length === 1) {
+    return { nombres: rawWords[0], apellidoPaterno: '', apellidoMaterno: '' };
+  }
+  if (rawWords.length === 2) {
+    return { nombres: rawWords[0], apellidoPaterno: rawWords[1], apellidoMaterno: '' };
+  }
+
+  // Group particles (DE LA, DEL, DE, LA, LAS, LOS, SAN, SANTA) with the following word
+  const particles = new Set(['DE', 'DEL', 'LA', 'LAS', 'LOS', 'SAN', 'SANTA']);
+  const tokens: string[] = [];
+  for (let i = 0; i < rawWords.length; i++) {
+    let chunk = rawWords[i];
+    while (particles.has(rawWords[i]) && i + 1 < rawWords.length) {
+      i += 1;
+      chunk += ' ' + rawWords[i];
+    }
+    tokens.push(chunk);
+  }
+
+  if (tokens.length >= 3) {
+    const apellidoMaterno = tokens[tokens.length - 1];
+    const apellidoPaterno = tokens[tokens.length - 2];
+    const nombres = tokens.slice(0, tokens.length - 2).join(' ');
+    return { nombres, apellidoPaterno, apellidoMaterno };
+  }
+
+  // Fallback for rare edge cases where particles collapsed tokens below 3
+  return {
+    nombres: rawWords.slice(0, rawWords.length - 2).join(' '),
+    apellidoPaterno: rawWords[rawWords.length - 2],
+    apellidoMaterno: rawWords[rawWords.length - 1],
+  };
+}
+
+/**
  * Validates that a new full name has at least one name and two surnames (minimum 3 words).
  * Returns true if valid, false otherwise.
  */
