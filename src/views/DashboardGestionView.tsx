@@ -577,15 +577,24 @@ export const DashboardGestionView: React.FC = () => {
               Distribución y Trazabilidad por Tipo de Turno
             </h3>
           </div>
-          {filtroTurno !== 'todos' && (
-            <button
-              type="button"
-              onClick={() => setFiltroTurno('todos')}
-              className="text-xs font-semibold text-sky-600 dark:text-sky-400 hover:underline self-start sm:self-auto"
-            >
-              Mostrar todos los turnos ({turnos.length})
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => setFiltroTurno('todos')}
+            className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-all self-start sm:self-auto ${
+              filtroTurno === 'todos'
+                ? 'bg-slate-900 dark:bg-sky-500 text-white dark:text-slate-950 border-slate-900 dark:border-sky-400 shadow-xs'
+                : 'bg-sky-50 dark:bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-300 dark:border-sky-500/40 hover:bg-sky-100 dark:hover:bg-sky-500/25 shadow-xs'
+            }`}
+          >
+            <span>Todos los turnos</span>
+            <span className={`px-1.5 py-0.5 rounded-md text-[11px] font-mono tabular-nums ${
+              filtroTurno === 'todos'
+                ? 'bg-white/20 dark:bg-slate-950/20 text-white dark:text-slate-950'
+                : 'bg-sky-200/70 dark:bg-sky-500/25 text-sky-900 dark:text-sky-200'
+            }`}>
+              {turnos.length}
+            </span>
+          </button>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
