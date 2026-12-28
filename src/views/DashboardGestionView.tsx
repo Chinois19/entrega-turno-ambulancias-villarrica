@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { TurnoEntrega, Ambulancia, Novedad, ChecklistConductor, ChecklistTens, TipoTurno } from '../types';
+import { TurnoEntrega, Ambulancia, Novedad, ChecklistConductor, ChecklistTens, TipoTurno, SignatureData } from '../types';
 import { useAuth } from '../context/AuthContext';
 import {
   subscribeTurnos,
@@ -54,6 +54,7 @@ export const DashboardGestionView: React.FC = () => {
   const [turnoTensEditando, setTurnoTensEditando] = useState<TurnoEntrega | null>(null);
   const [turnoEliminando, setTurnoEliminando] = useState<{ turno: TurnoEntrega; tipo: 'conductor' | 'tens' | 'todo' } | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [exportingPdfId, setExportingPdfId] = useState<string | null>(null);
   const [feedbackToast, setFeedbackToast] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
 
   // Estados controlados para Documento CONDUCTOR
@@ -347,113 +348,230 @@ export const DashboardGestionView: React.FC = () => {
     };
   });
 
-  const exportarPDF = (t: TurnoEntrega) => {
-    const doc = new jsPDF();
-    const traz = evaluarTrazabilidadHoraria(t.fecha, t.turnoTipo);
+  const blobToDataUrl = (blob: Blob): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(new Error('No se pudo leer la imagen de firma'));
+      reader.readAsDataURL(blob);
+    });
 
-    doc.setFillColor(2, 132, 199);
-    doc.rect(0, 0, 210, 24, 'F');
-    doc.setTextColor(255, 255, 255);
-    doc.setFontSize(14);
-    doc.setFont("helvetica", "bold");
-    doc.text("HOSPITAL DE VILLARRICA - SERVICIO DE SALUD ARAUCANÍA SUR", 14, 11);
-    doc.setFontSize(10);
-    doc.setFont("helvetica", "normal");
-    doc.text("ACTA OFICIAL DE ENTREGA Y RECEPCIÓN DE TURNO DE AMBULANCIAS", 14, 18);
-
-    doc.setTextColor(30, 41, 59);
-    doc.setFontSize(10);
-    doc.setFont("helvetica", "bold");
-    doc.text(`FOLIO DE TURNO: ${t.codigoFolio}`, 14, 34);
-    doc.setFont("helvetica", "normal");
-    doc.text(`Fecha y Hora: ${new Date(t.fecha).toLocaleString('es-CL')} (${traz.estadoTexto})`, 14, 40);
-    doc.text(`Placa Patente: ${t.patente}`, 14, 46);
-    doc.text(`Turno: ${t.turnoTipo}`, 115, 34);
-    doc.text(`Kilometraje Registrado: ${t.kilometraje.toLocaleString('es-CL')} km`, 115, 40);
-    doc.text(`Estado del Turno: ${t.estado.toUpperCase()}`, 115, 46);
-
-    doc.setDrawColor(203, 213, 225);
-    doc.line(14, 50, 196, 50);
-
-    doc.setFont("helvetica", "bold");
-    doc.text("1. REVISIÓN TÉCNICO-MECÁNICA Y OPERACIONAL (CONDUCTORES)", 14, 57);
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(9);
-    doc.text(`• Conductor Saliente: ${t.conductorSaliente?.nombre || 'Pendiente'} (${t.conductorSaliente?.rut || 'S/I'})`, 14, 64);
-    doc.text(`• Conductor Entrante: ${t.conductorEntrante?.nombre || 'Pendiente'} (${t.conductorEntrante?.rut || 'S/I'})`, 14, 70);
-
-    if (t.checklistConductor) {
-      const c = t.checklistConductor;
-      doc.text(`• Fijaciones Cabina: Cinturón Conductor: [${c.cinturonConductor || 'Operativo'}] | Copiloto: [${c.cinturonCopiloto || 'Operativo'}]`, 14, 76);
-      doc.text(`• Niveles: Aceite: ${c.nivelAceite} | Refrigerante: ${c.nivelAguaRefrigerante} | Frenos: ${c.nivelLiquidoFrenos} | Combustible: ${c.nivelCombustible} | AdBlue: ${c.estadoAdBlue || 'Normal'}`, 14, 82);
-      doc.text(`• Neumáticos: ${c.estadoNeumaticos} | Plumillas: ${c.estadoPlumillas} | Luces/Balizas: ${c.lucesBalizasSirena}`, 14, 87);
-      doc.text(`• Documentación: Permiso Circulación [${c.permisoCirculacion ? 'OK' : 'Falta'}], Rev. Técnica [${c.revisionTecnica ? 'OK' : 'Falta'}]`, 14, 92);
+  const resolveSignatureDataUrl = async (sig?: SignatureData): Promise<string | null> => {
+    if (!sig) return null;
+    if (sig.firmaDataUrl && sig.firmaDataUrl.startsWith('data:image/')) {
+      return sig.firmaDataUrl;
     }
-    if (t.observacionesConductorSaliente) {
-      doc.text(`• Obs. Conductor: ${t.observacionesConductorSaliente}`, 14, 97);
+    const url = sig.firmaUrl;
+    if (!url) return null;
+    if (url.startsWith('data:image/')) {
+      return url;
     }
-
-    doc.line(14, 102, 196, 102);
-
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(10);
-    doc.text("2. REVISIÓN DE CABINA SANITARIA Y FIJACIONES (TENS)", 14, 109);
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(9);
-    doc.text(`• TENS Saliente: ${t.tensSaliente?.nombre || 'Pendiente'} (${t.tensSaliente?.rut || 'S/I'})`, 14, 116);
-    doc.text(`• TENS Entrante: ${t.tensEntrante?.nombre || 'Pendiente'} (${t.tensEntrante?.rut || 'S/I'})`, 14, 122);
-
-    if (t.checklistTens) {
-      const tens = t.checklistTens;
-      doc.text(`• Sujeción Camilla: Sup: ${tens.camillaSujecionSuperior} | Inf: ${tens.camillaSujecionInferior} | Anclaje Piso: ${tens.camillaAnclajePiso}`, 14, 129);
-      doc.text(`• Cinturones Cabina: Cabecera: ${tens.cinturonAsientoCabecera} | Laterales: ${tens.cinturonAsientosLaterales}`, 14, 135);
-      doc.text(`• Fijación Equipos: Desfibrilador: ${tens.fijacionDesfibrilador} | Monitor: ${tens.fijacionMonitorSignos} | Bombas: ${tens.fijacionBombaInfusion}`, 14, 141);
-      doc.text(`• Bioseguridad: Cabina Desinfectada: ${tens.cabinaLimpiaDesinfectada ? 'SÍ' : 'NO'} | Cilindro Oxígeno: ${tens.oxigenoCilindroLleno ? 'CONFORME' : 'NO'}`, 14, 147);
-    }
-    if (t.observacionesTensSaliente) {
-      doc.text(`• Obs. TENS: ${t.observacionesTensSaliente}`, 14, 154);
-    }
-
-    doc.line(14, 162, 196, 162);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(10);
-    doc.text("3. FIRMAS ELECTRÓNICAS REGISTRADAS EN SISTEMA", 14, 169);
-
-    if (t.conductorSaliente?.firmaUrl) {
+    if (url.startsWith('https://')) {
+      // 1. Same-origin proxy (Cloudflare Pages Function & Vite dev middleware) — bypasses Firebase Storage CORS
       try {
-        doc.addImage(t.conductorSaliente.firmaUrl, 'PNG', 14, 175, 42, 22);
-        doc.setFontSize(8);
-        doc.text("Firma Conductor Saliente", 14, 201);
-      } catch (e) {}
-    }
-    if (t.conductorEntrante?.firmaUrl) {
+        const res = await fetch(`/api/sig-proxy?url=${encodeURIComponent(url)}`);
+        if (res.ok) {
+          const blob = await res.blob();
+          const dataUrl = await blobToDataUrl(blob);
+          if (dataUrl.startsWith('data:image/')) return dataUrl;
+        }
+      } catch {
+        // Fallback below
+      }
+      // 2. Direct fetch fallback
       try {
-        doc.addImage(t.conductorEntrante.firmaUrl, 'PNG', 60, 175, 42, 22);
-        doc.setFontSize(8);
-        doc.text("Firma Conductor Entrante", 60, 201);
-      } catch (e) {}
+        const res = await fetch(url);
+        if (res.ok) {
+          const blob = await res.blob();
+          const dataUrl = await blobToDataUrl(blob);
+          if (dataUrl.startsWith('data:image/')) return dataUrl;
+        }
+      } catch {
+        return null;
+      }
     }
-    if (t.tensSaliente?.firmaUrl) {
-      try {
-        doc.addImage(t.tensSaliente.firmaUrl, 'PNG', 106, 175, 42, 22);
-        doc.setFontSize(8);
-        doc.text("Firma TENS Saliente", 106, 201);
-      } catch (e) {}
-    }
-    if (t.tensEntrante?.firmaUrl) {
-      try {
-        doc.addImage(t.tensEntrante.firmaUrl, 'PNG', 152, 175, 42, 22);
-        doc.setFontSize(8);
-        doc.text("Firma TENS Entrante", 152, 201);
-      } catch (e) {}
-    }
+    return null;
+  };
 
-    doc.setFontSize(8);
-    doc.setFont("helvetica", "italic");
-    doc.setTextColor(100, 116, 139);
-    doc.text("Documento oficial generado para el proceso de Acreditación de Calidad en Salud. Hospital de Villarrica.", 14, 280);
+  const exportarPDF = async (t: TurnoEntrega) => {
+    setExportingPdfId(t.id);
+    try {
+      const [imgCondSal, imgCondEnt, imgTensSal, imgTensEnt] = await Promise.all([
+        resolveSignatureDataUrl(t.conductorSaliente),
+        resolveSignatureDataUrl(t.conductorEntrante),
+        resolveSignatureDataUrl(t.tensSaliente),
+        resolveSignatureDataUrl(t.tensEntrante),
+      ]);
 
-    doc.save(`Acta_Entrega_Turno_${t.codigoFolio}_${t.patente}.pdf`);
+      const doc = new jsPDF();
+      const traz = evaluarTrazabilidadHoraria(t.fecha, t.turnoTipo);
+
+      doc.setFillColor(2, 132, 199);
+      doc.rect(0, 0, 210, 24, 'F');
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(14);
+      doc.setFont("helvetica", "bold");
+      doc.text("HOSPITAL DE VILLARRICA - SERVICIO DE SALUD ARAUCANÍA SUR", 14, 11);
+      doc.setFontSize(10);
+      doc.setFont("helvetica", "normal");
+      doc.text("ACTA OFICIAL DE ENTREGA Y RECEPCIÓN DE TURNO DE AMBULANCIAS", 14, 18);
+
+      doc.setTextColor(30, 41, 59);
+      doc.setFontSize(10);
+      doc.setFont("helvetica", "bold");
+      doc.text(`FOLIO DE TURNO: ${t.codigoFolio}`, 14, 34);
+      doc.setFont("helvetica", "normal");
+      doc.text(`Fecha y Hora: ${new Date(t.fecha).toLocaleString('es-CL')} (${traz.estadoTexto})`, 14, 40);
+      doc.text(`Placa Patente: ${t.patente}`, 14, 46);
+      doc.text(`Turno: ${t.turnoTipo}`, 115, 34);
+      doc.text(`Kilometraje Registrado: ${t.kilometraje.toLocaleString('es-CL')} km`, 115, 40);
+      doc.text(`Estado del Turno: ${t.estado.toUpperCase()}`, 115, 46);
+
+      doc.setDrawColor(203, 213, 225);
+      doc.line(14, 50, 196, 50);
+
+      doc.setFont("helvetica", "bold");
+      doc.text("1. REVISIÓN TÉCNICO-MECÁNICA Y OPERACIONAL (CONDUCTORES)", 14, 57);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(9);
+      doc.text(`• Conductor Saliente: ${t.conductorSaliente?.nombre || 'Pendiente'} (${t.conductorSaliente?.rut || 'S/I'})`, 14, 64);
+      doc.text(`• Conductor Entrante: ${t.conductorEntrante?.nombre || 'Pendiente'} (${t.conductorEntrante?.rut || 'S/I'})`, 14, 70);
+
+      if (t.checklistConductor) {
+        const c = t.checklistConductor;
+        doc.text(`• Fijaciones Cabina: Cinturón Conductor: [${c.cinturonConductor || 'Operativo'}] | Copiloto: [${c.cinturonCopiloto || 'Operativo'}]`, 14, 76);
+        doc.text(`• Niveles: Aceite: ${c.nivelAceite} | Refrigerante: ${c.nivelAguaRefrigerante} | Frenos: ${c.nivelLiquidoFrenos} | Combustible: ${c.nivelCombustible} | AdBlue: ${c.estadoAdBlue || 'Normal'}`, 14, 82);
+        doc.text(`• Neumáticos: ${c.estadoNeumaticos} | Plumillas: ${c.estadoPlumillas} | Luces/Balizas: ${c.lucesBalizasSirena}`, 14, 87);
+        doc.text(`• Documentación: Permiso Circulación [${c.permisoCirculacion ? 'OK' : 'Falta'}], Rev. Técnica [${c.revisionTecnica ? 'OK' : 'Falta'}]`, 14, 92);
+      }
+      if (t.observacionesConductorSaliente) {
+        doc.text(`• Obs. Conductor: ${t.observacionesConductorSaliente}`, 14, 97);
+      }
+
+      doc.line(14, 102, 196, 102);
+
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(10);
+      doc.text("2. REVISIÓN DE CABINA SANITARIA Y FIJACIONES (TENS)", 14, 109);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(9);
+      doc.text(`• TENS Saliente: ${t.tensSaliente?.nombre || 'Pendiente'} (${t.tensSaliente?.rut || 'S/I'})`, 14, 116);
+      doc.text(`• TENS Entrante: ${t.tensEntrante?.nombre || 'Pendiente'} (${t.tensEntrante?.rut || 'S/I'})`, 14, 122);
+
+      if (t.checklistTens) {
+        const tens = t.checklistTens;
+        doc.text(`• Sujeción Camilla: Sup: ${tens.camillaSujecionSuperior} | Inf: ${tens.camillaSujecionInferior} | Anclaje Piso: ${tens.camillaAnclajePiso}`, 14, 129);
+        doc.text(`• Cinturones Cabina: Cabecera: ${tens.cinturonAsientoCabecera} | Laterales: ${tens.cinturonAsientosLaterales}`, 14, 135);
+        doc.text(`• Fijación Equipos: Desfibrilador: ${tens.fijacionDesfibrilador} | Monitor: ${tens.fijacionMonitorSignos} | Bombas: ${tens.fijacionBombaInfusion}`, 14, 141);
+        doc.text(`• Bioseguridad: Cabina Desinfectada: ${tens.cabinaLimpiaDesinfectada ? 'SÍ' : 'NO'} | Cilindro Oxígeno: ${tens.oxigenoCilindroLleno ? 'CONFORME' : 'NO'}`, 14, 147);
+      }
+      if (t.observacionesTensSaliente) {
+        doc.text(`• Obs. TENS: ${t.observacionesTensSaliente}`, 14, 154);
+      }
+
+      doc.line(14, 160, 196, 160);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(10);
+      doc.setTextColor(30, 41, 59);
+      doc.text("3. FIRMAS ELECTRÓNICAS REGISTRADAS EN SISTEMA", 14, 167);
+
+      const drawSignatureBox = (
+        x: number,
+        y: number,
+        title: string,
+        sig: SignatureData | undefined,
+        imgDataUrl: string | null
+      ) => {
+        const boxW = 88;
+        const boxH = 44;
+
+        // Outer box
+        doc.setDrawColor(203, 213, 225);
+        doc.setFillColor(248, 250, 252);
+        doc.roundedRect(x, y, boxW, boxH, 2, 2, 'FD');
+
+        // Header strip
+        doc.setFillColor(241, 245, 249);
+        doc.rect(x, y, boxW, 6.5, 'F');
+        doc.setDrawColor(226, 232, 240);
+        doc.line(x, y + 6.5, x + boxW, y + 6.5);
+
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(8);
+        doc.setTextColor(15, 23, 42);
+        doc.text(title, x + 3, y + 4.5);
+
+        // White canvas area for signature image
+        doc.setFillColor(255, 255, 255);
+        doc.rect(x + 2, y + 8, boxW - 4, 22, 'F');
+
+        if (imgDataUrl) {
+          try {
+            doc.addImage(imgDataUrl, 'PNG', x + 4, y + 9, boxW - 8, 20, undefined, 'FAST');
+          } catch {
+            doc.setFont("helvetica", "italic");
+            doc.setFontSize(7.5);
+            doc.setTextColor(100, 116, 139);
+            doc.text("Firma electrónica registrada en sistema", x + 16, y + 20);
+          }
+        } else if (sig?.nombre) {
+          doc.setFont("helvetica", "italic");
+          doc.setFontSize(7.5);
+          doc.setTextColor(100, 116, 139);
+          doc.text("Firma digital resguardada en nube", x + 20, y + 20);
+        } else {
+          doc.setFont("helvetica", "italic");
+          doc.setFontSize(8);
+          doc.setTextColor(148, 163, 184);
+          doc.text("Pendiente de firma", x + 31, y + 20);
+        }
+
+        // Baseline & metadata
+        doc.setDrawColor(203, 213, 225);
+        doc.line(x + 4, y + 31.5, x + boxW - 4, y + 31.5);
+
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(7.5);
+        doc.setTextColor(30, 41, 59);
+        doc.text(sig?.nombre ? sig.nombre.slice(0, 38) : "Pendiente", x + 3, y + 36);
+
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(7);
+        doc.setTextColor(100, 116, 139);
+        const fechaTxt = sig?.fechaHora
+          ? new Date(sig.fechaHora).toLocaleString('es-CL', {
+              day: '2-digit',
+              month: '2-digit',
+              year: 'numeric',
+              hour: '2-digit',
+              minute: '2-digit',
+            })
+          : 'Sin registro';
+        doc.text(`RUT: ${sig?.rut || 'S/I'}  •  ${fechaTxt}`, x + 3, y + 40.8);
+      };
+
+      // 2x2 Signature Grid
+      drawSignatureBox(14, 172, "FIRMA CONDUCTOR SALIENTE", t.conductorSaliente, imgCondSal);
+      drawSignatureBox(108, 172, "FIRMA CONDUCTOR ENTRANTE", t.conductorEntrante, imgCondEnt);
+      drawSignatureBox(14, 221, "FIRMA TENS SALIENTE", t.tensSaliente, imgTensSal);
+      drawSignatureBox(108, 221, "FIRMA TENS ENTRANTE", t.tensEntrante, imgTensEnt);
+
+      doc.setFontSize(8);
+      doc.setFont("helvetica", "italic");
+      doc.setTextColor(100, 116, 139);
+      doc.text("Documento oficial generado para el proceso de Acreditación de Calidad en Salud. Hospital de Villarrica.", 14, 278);
+
+      doc.save(`Acta_Entrega_Turno_${t.codigoFolio}_${t.patente}.pdf`);
+    } catch (err) {
+      console.error('Error generando PDF con firmas:', err);
+      setFeedbackToast({
+        type: 'error',
+        msg: 'No se pudo generar el Acta PDF. Intente nuevamente.',
+      });
+      setTimeout(() => setFeedbackToast(null), 4000);
+    } finally {
+      setExportingPdfId(null);
+    }
   };
 
   const filteredTurnos = turnos.filter(t => {
@@ -831,12 +949,13 @@ export const DashboardGestionView: React.FC = () => {
                       <td className="py-3 px-3 text-right">
                         <button
                           type="button"
+                          disabled={exportingPdfId === t.id}
                           onClick={() => exportarPDF(t)}
-                          title="Descargar Acta Oficial PDF"
-                          className="px-2.5 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-sky-50 dark:hover:bg-sky-500/20 text-slate-700 dark:text-slate-200 hover:text-sky-700 dark:hover:text-sky-300 rounded-lg font-bold inline-flex items-center gap-1.5 transition-colors border border-slate-200 dark:border-slate-700 shadow-xs"
+                          title="Descargar Acta Oficial PDF con Firmas Digitales"
+                          className="px-2.5 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-sky-50 dark:hover:bg-sky-500/20 text-slate-700 dark:text-slate-200 hover:text-sky-700 dark:hover:text-sky-300 rounded-lg font-bold inline-flex items-center gap-1.5 transition-colors border border-slate-200 dark:border-slate-700 shadow-xs disabled:opacity-50"
                         >
                           <Download className="w-3.5 h-3.5" />
-                          <span>PDF</span>
+                          <span>{exportingPdfId === t.id ? 'Generando...' : 'PDF'}</span>
                         </button>
                       </td>
                     </tr>
@@ -1088,6 +1207,41 @@ export const DashboardGestionView: React.FC = () => {
                 </div>
               </div>
 
+              {/* Vista previa de firmas digitales registradas (Conductores) */}
+              {(turnoConductorEditando.conductorSaliente?.firmaUrl || turnoConductorEditando.conductorEntrante?.firmaUrl) && (
+                <div className="border border-slate-200 dark:border-slate-700/80 rounded-xl p-4 bg-slate-50/70 dark:bg-slate-800/40 space-y-3">
+                  <span className="block text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                    Firmas Electrónicas Registradas (Conductores)
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="p-2.5 rounded-lg bg-white border border-slate-200 text-center">
+                      <span className="block text-[10px] font-bold text-slate-500 mb-1">Firma Conductor Saliente</span>
+                      {turnoConductorEditando.conductorSaliente?.firmaUrl ? (
+                        <img
+                          src={turnoConductorEditando.conductorSaliente.firmaDataUrl || turnoConductorEditando.conductorSaliente.firmaUrl}
+                          alt="Firma Conductor Saliente"
+                          className="h-16 mx-auto object-contain"
+                        />
+                      ) : (
+                        <span className="text-[11px] text-slate-400 italic block py-5">Sin firma</span>
+                      )}
+                    </div>
+                    <div className="p-2.5 rounded-lg bg-white border border-slate-200 text-center">
+                      <span className="block text-[10px] font-bold text-slate-500 mb-1">Firma Conductor Entrante</span>
+                      {turnoConductorEditando.conductorEntrante?.firmaUrl ? (
+                        <img
+                          src={turnoConductorEditando.conductorEntrante.firmaDataUrl || turnoConductorEditando.conductorEntrante.firmaUrl}
+                          alt="Firma Conductor Entrante"
+                          className="h-16 mx-auto object-contain"
+                        />
+                      ) : (
+                        <span className="text-[11px] text-slate-400 italic block py-5">Sin firma</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+
               <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800 flex-wrap gap-2">
                 <button
                   type="button"
@@ -1302,6 +1456,41 @@ export const DashboardGestionView: React.FC = () => {
                   </div>
                 </div>
               </div>
+
+              {/* Vista previa de firmas digitales registradas (TENS) */}
+              {(turnoTensEditando.tensSaliente?.firmaUrl || turnoTensEditando.tensEntrante?.firmaUrl) && (
+                <div className="border border-slate-200 dark:border-slate-700/80 rounded-xl p-4 bg-slate-50/70 dark:bg-slate-800/40 space-y-3">
+                  <span className="block text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                    Firmas Electrónicas Registradas (TENS)
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="p-2.5 rounded-lg bg-white border border-slate-200 text-center">
+                      <span className="block text-[10px] font-bold text-slate-500 mb-1">Firma TENS Saliente</span>
+                      {turnoTensEditando.tensSaliente?.firmaUrl ? (
+                        <img
+                          src={turnoTensEditando.tensSaliente.firmaDataUrl || turnoTensEditando.tensSaliente.firmaUrl}
+                          alt="Firma TENS Saliente"
+                          className="h-16 mx-auto object-contain"
+                        />
+                      ) : (
+                        <span className="text-[11px] text-slate-400 italic block py-5">Sin firma</span>
+                      )}
+                    </div>
+                    <div className="p-2.5 rounded-lg bg-white border border-slate-200 text-center">
+                      <span className="block text-[10px] font-bold text-slate-500 mb-1">Firma TENS Entrante</span>
+                      {turnoTensEditando.tensEntrante?.firmaUrl ? (
+                        <img
+                          src={turnoTensEditando.tensEntrante.firmaDataUrl || turnoTensEditando.tensEntrante.firmaUrl}
+                          alt="Firma TENS Entrante"
+                          className="h-16 mx-auto object-contain"
+                        />
+                      ) : (
+                        <span className="text-[11px] text-slate-400 italic block py-5">Sin firma</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
 
               <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800 flex-wrap gap-2">
                 <button

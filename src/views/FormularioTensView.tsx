@@ -196,12 +196,14 @@ export const FormularioTensView: React.FC = () => {
             nombre: nombreSaliente,
             rut: rutSaliente,
             firmaUrl: urlSaliente,
+            firmaDataUrl: firmaSaliente,
             fechaHora: now
           },
           tensEntrante: {
             nombre: nombreEntrante,
             rut: rutEntrante,
             firmaUrl: urlEntrante,
+            firmaDataUrl: firmaEntrante,
             fechaHora: now
           },
           observacionesTensSaliente: obsSaliente,
@@ -223,12 +225,14 @@ export const FormularioTensView: React.FC = () => {
             nombre: nombreSaliente,
             rut: rutSaliente,
             firmaUrl: urlSaliente,
+            firmaDataUrl: firmaSaliente,
             fechaHora: now
           },
           tensEntrante: {
             nombre: nombreEntrante,
             rut: rutEntrante,
             firmaUrl: urlEntrante,
+            firmaDataUrl: firmaEntrante,
             fechaHora: now
           },
           observacionesTensSaliente: obsSaliente,

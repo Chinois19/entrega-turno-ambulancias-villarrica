@@ -41,7 +41,8 @@ export interface Ambulancia {
 export interface SignatureData {
   nombre: string;
   rut: string;
-  firmaUrl: string; // Base64 data URL
+  firmaUrl: string; // Firebase Storage HTTPS URL (or base64 data URL)
+  firmaDataUrl?: string; // Optional compact base64 PNG fallback for instant offline PDF rendering
   fechaHora: string;
 }
 

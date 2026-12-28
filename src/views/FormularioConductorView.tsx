@@ -271,12 +271,14 @@ export const FormularioConductorView: React.FC = () => {
           nombre: nombreSaliente,
           rut: rutSaliente,
           firmaUrl: urlSaliente,
+          firmaDataUrl: firmaSaliente,
           fechaHora: now
         },
         conductorEntrante: {
           nombre: nombreEntrante,
           rut: rutEntrante,
           firmaUrl: urlEntrante,
+          firmaDataUrl: firmaEntrante,
           fechaHora: now
         },
         observacionesConductorSaliente: obsSaliente,
