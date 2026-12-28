@@ -78,7 +78,10 @@ export const FormularioConductorView: React.FC<FormularioConductorViewProps> = (
   const { currentUser } = useAuth();
   const [ambulancias, setAmbulancias] = useState<Ambulancia[]>([]);
   const [conductores, setConductores] = useState<{ rut: string; nombre: string }[]>([]);
-  const [, setTurnosExistentes] = useState<TurnoEntrega[]>([]);
+  const [turnosAbiertos, setTurnosAbiertos] = useState<TurnoEntrega[]>([]);
+  const [turnoSeleccionadoId, setTurnoSeleccionadoId] = useState<string>(
+    turnoAEditar ? turnoAEditar.id : 'nuevo'
+  );
   const [selectedPatente, setSelectedPatente] = useState(turnoAEditar?.patente || '');
   const [kilometraje, setKilometraje] = useState<number>(turnoAEditar?.kilometraje || 0);
   const [fechaEntrega, setFechaEntrega] = useState<string>(() =>
@@ -139,7 +142,8 @@ export const FormularioConductorView: React.FC<FormularioConductorViewProps> = (
       setKilometraje(ambs[0].kilometrajeActual);
     }
     const t = await getTurnos();
-    setTurnosExistentes(t);
+    const pendientes = t.filter(x => x.estado === 'pendiente_conductor' || !x.conductorSaliente);
+    setTurnosAbiertos(pendientes);
 
     const users = await getUsuarios();
     const condList = users
@@ -202,7 +206,11 @@ export const FormularioConductorView: React.FC<FormularioConductorViewProps> = (
     try {
       const now = new Date().toISOString();
       const fechaIso = localDateTimeInputToIso(fechaEntrega);
-      const folio = turnoAEditar ? turnoAEditar.codigoFolio : `ENT-COND-${Date.now().toString().slice(-8)}`;
+      const folio = turnoAEditar
+        ? turnoAEditar.codigoFolio
+        : turnoSeleccionadoId !== 'nuevo'
+        ? turnoSeleccionadoId
+        : `ENT-COND-${Date.now().toString().slice(-8)}`;
 
       // Upload only newly drawn base64 signatures; preserve existing remote URLs untouched
       let urlSaliente = turnoAEditar?.conductorSaliente?.firmaUrl || '';
@@ -387,37 +395,68 @@ export const FormularioConductorView: React.FC<FormularioConductorViewProps> = (
         await saveNovedad(nov);
       }
 
-      const nuevoTurno: TurnoEntrega = {
-        id: folio,
-        codigoFolio: folio,
-        patente: selectedPatente,
-        fecha: fechaIso,
-        turnoTipo: turnoTipo,
-        kilometraje: Number(kilometraje),
-        estado: novedadesParaCrear.length > 0 ? 'con_novedades' : 'pendiente_tens',
-        conductorSaliente: {
-          nombre: nombreSaliente,
-          rut: rutSaliente,
-          firmaUrl: urlSaliente,
-          firmaDataUrl: firmaSaliente,
-          fechaHora: fechaIso
-        },
-        conductorEntrante: {
-          nombre: nombreEntrante,
-          rut: rutEntrante,
-          firmaUrl: urlEntrante,
-          firmaDataUrl: firmaEntrante,
-          fechaHora: fechaIso
-        },
-        observacionesConductorSaliente: obsSaliente,
-        observacionesConductorEntrante: obsEntrante,
-        checklistConductor: checklist,
-        creadoEn: now,
-        actualizadoEn: now,
-        creadoPor: currentUser?.nombre || nombreSaliente
-      };
+      const turnoExistente = turnosAbiertos.find(t => t.id === turnoSeleccionadoId);
+      const turnoAGuardar: TurnoEntrega = turnoExistente
+        ? {
+            ...turnoExistente,
+            patente: selectedPatente,
+            fecha: fechaIso,
+            turnoTipo: turnoTipo,
+            kilometraje: Number(kilometraje),
+            estado:
+              novedadesParaCrear.length > 0 || turnoExistente.estado === 'con_novedades'
+                ? 'con_novedades'
+                : 'completo',
+            conductorSaliente: {
+              nombre: nombreSaliente,
+              rut: rutSaliente,
+              firmaUrl: urlSaliente,
+              firmaDataUrl: firmaSaliente,
+              fechaHora: fechaIso
+            },
+            conductorEntrante: {
+              nombre: nombreEntrante,
+              rut: rutEntrante,
+              firmaUrl: urlEntrante,
+              firmaDataUrl: firmaEntrante,
+              fechaHora: fechaIso
+            },
+            observacionesConductorSaliente: obsSaliente,
+            observacionesConductorEntrante: obsEntrante,
+            checklistConductor: checklist,
+            actualizadoEn: now,
+          }
+        : {
+            id: folio,
+            codigoFolio: folio,
+            patente: selectedPatente,
+            fecha: fechaIso,
+            turnoTipo: turnoTipo,
+            kilometraje: Number(kilometraje),
+            estado: novedadesParaCrear.length > 0 ? 'con_novedades' : 'pendiente_tens',
+            conductorSaliente: {
+              nombre: nombreSaliente,
+              rut: rutSaliente,
+              firmaUrl: urlSaliente,
+              firmaDataUrl: firmaSaliente,
+              fechaHora: fechaIso
+            },
+            conductorEntrante: {
+              nombre: nombreEntrante,
+              rut: rutEntrante,
+              firmaUrl: urlEntrante,
+              firmaDataUrl: firmaEntrante,
+              fechaHora: fechaIso
+            },
+            observacionesConductorSaliente: obsSaliente,
+            observacionesConductorEntrante: obsEntrante,
+            checklistConductor: checklist,
+            creadoEn: now,
+            actualizadoEn: now,
+            creadoPor: currentUser?.nombre || nombreSaliente
+          };
 
-      await saveTurno(nuevoTurno);
+      await saveTurno(turnoAGuardar);
       setTriedSubmit(false);
       setSuccessMessage(`Turno ${folio} (${turnoTipo}) registrado con éxito. Se guardó el check mecánico y las firmas digitales.`);
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -426,7 +465,9 @@ export const FormularioConductorView: React.FC<FormularioConductorViewProps> = (
       setFirmaEntrante('');
       setObsSaliente('');
       setObsEntrante('');
+      setTurnoSeleccionadoId('nuevo');
       setFechaEntrega(isoToLocalDateTimeInput());
+      loadData();
     } catch (err: any) {
       setErrorMessage(err.message || "Error al registrar la entrega de turno.");
       if (!isEditMode) window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -451,6 +492,15 @@ export const FormularioConductorView: React.FC<FormularioConductorViewProps> = (
   const patenteNotInList = selectedPatente && !ambulancias.some(a => a.patente === selectedPatente);
   const salienteNotInList = nombreSaliente && !conductores.some(c => c.nombre === nombreSaliente);
   const entranteNotInList = nombreEntrante && !conductores.some(c => c.nombre === nombreEntrante);
+
+  const formatTurnoPendienteLabel = (t: TurnoEntrega) => {
+    const amb = ambulancias.find(a => a.patente === t.patente);
+    const vehiculoDesc = amb?.nombreMovil ? `${t.patente} — ${amb.nombreMovil}` : t.patente;
+    const nombreResponsable =
+      formatProperName(t.tensSaliente?.nombre || t.conductorSaliente?.nombre) || 'SIN RESPONSABLE';
+    const fechaTxt = new Date(t.fecha).toLocaleDateString('es-CL');
+    return `${vehiculoDesc} • ${nombreResponsable} • ${fechaTxt} • ${t.turnoTipo}`;
+  };
 
   return (
     <div className={isEditMode ? "space-y-5" : "max-w-5xl mx-auto space-y-6 pb-12"}>
@@ -603,6 +653,34 @@ export const FormularioConductorView: React.FC<FormularioConductorViewProps> = (
               />
             </div>
           </div>
+
+          {!isEditMode && (
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                Vincular a Entrega de Turno Pendiente (Opcional)
+              </label>
+              <select
+                value={turnoSeleccionadoId}
+                onChange={e => {
+                  setTurnoSeleccionadoId(e.target.value);
+                  const sel = turnosAbiertos.find(x => x.id === e.target.value);
+                  if (sel) {
+                    handlePatenteChange(sel.patente);
+                    setTurnoTipo(sel.turnoTipo);
+                    setFechaEntrega(isoToLocalDateTimeInput(sel.fecha));
+                  }
+                }}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-sky-500 text-sm font-semibold bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+              >
+                <option value="nuevo">+ Crear Nuevo Registro Independiente</option>
+                {turnosAbiertos.map(t => (
+                  <option key={t.id} value={t.id}>
+                    {formatTurnoPendienteLabel(t)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <div>
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">

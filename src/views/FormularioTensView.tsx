@@ -336,7 +336,10 @@ export const FormularioTensView: React.FC<FormularioTensViewProps> = ({
           observacionesTensSaliente: obsSaliente,
           observacionesTensEntrante: obsEntrante,
           checklistTens: checklist,
-          estado: novedades.length > 0 ? 'con_novedades' : 'completo',
+          estado:
+            novedades.length > 0 || turnoExistente.estado === 'con_novedades'
+              ? 'con_novedades'
+              : 'completo',
           actualizadoEn: now
         };
       } else {
@@ -380,6 +383,7 @@ export const FormularioTensView: React.FC<FormularioTensViewProps> = ({
       setFirmaEntrante('');
       setObsSaliente('');
       setObsEntrante('');
+      setTurnoSeleccionadoId('nuevo');
       setFechaEntrega(isoToLocalDateTimeInput());
       loadData();
     } catch (err: any) {
@@ -401,6 +405,15 @@ export const FormularioTensView: React.FC<FormularioTensViewProps> = ({
   const patenteNotInList = selectedPatente && !ambulancias.some(a => a.patente === selectedPatente);
   const salienteNotInList = nombreSaliente && !tensList.some(t => t.nombre === nombreSaliente);
   const entranteNotInList = nombreEntrante && !tensList.some(t => t.nombre === nombreEntrante);
+
+  const formatTurnoPendienteLabel = (t: TurnoEntrega) => {
+    const amb = ambulancias.find(a => a.patente === t.patente);
+    const vehiculoDesc = amb?.nombreMovil ? `${t.patente} — ${amb.nombreMovil}` : t.patente;
+    const nombreResponsable =
+      formatProperName(t.conductorSaliente?.nombre || t.tensSaliente?.nombre) || 'SIN RESPONSABLE';
+    const fechaTxt = new Date(t.fecha).toLocaleDateString('es-CL');
+    return `${vehiculoDesc} • ${nombreResponsable} • ${fechaTxt} • ${t.turnoTipo}`;
+  };
 
   return (
     <div className={isEditMode ? "space-y-5" : "max-w-5xl mx-auto space-y-6 pb-12"}>
@@ -505,7 +518,7 @@ export const FormularioTensView: React.FC<FormularioTensViewProps> = ({
             1. Ambulancia, Fecha y Tipo de Turno
           </h3>
 
-          <div className={`grid grid-cols-1 ${isEditMode ? 'md:grid-cols-2' : 'md:grid-cols-3'} gap-4`}>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 flex items-center gap-1.5">
                 <Calendar className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
@@ -539,35 +552,35 @@ export const FormularioTensView: React.FC<FormularioTensViewProps> = ({
                 ))}
               </select>
             </div>
-
-            {!isEditMode && (
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Vincular a Turno Abierto (Opcional)
-                </label>
-                <select
-                  value={turnoSeleccionadoId}
-                  onChange={e => {
-                    setTurnoSeleccionadoId(e.target.value);
-                    const sel = turnosAbiertos.find(x => x.id === e.target.value);
-                    if (sel) {
-                      setSelectedPatente(sel.patente);
-                      setTurnoTipo(sel.turnoTipo);
-                      setFechaEntrega(isoToLocalDateTimeInput(sel.fecha));
-                    }
-                  }}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-teal-500 text-sm font-semibold bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
-                >
-                  <option value="nuevo">+ Crear Nuevo Registro Independiente</option>
-                  {turnosAbiertos.map(t => (
-                    <option key={t.id} value={t.id}>
-                      Folio {t.codigoFolio} ({t.patente} — {t.conductorSaliente?.nombre || 'Conductor'} • {new Date(t.fecha).toLocaleDateString('es-CL')})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
           </div>
+
+          {!isEditMode && (
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                Vincular a Entrega de Turno Pendiente (Opcional)
+              </label>
+              <select
+                value={turnoSeleccionadoId}
+                onChange={e => {
+                  setTurnoSeleccionadoId(e.target.value);
+                  const sel = turnosAbiertos.find(x => x.id === e.target.value);
+                  if (sel) {
+                    setSelectedPatente(sel.patente);
+                    setTurnoTipo(sel.turnoTipo);
+                    setFechaEntrega(isoToLocalDateTimeInput(sel.fecha));
+                  }
+                }}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-teal-500 text-sm font-semibold bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+              >
+                <option value="nuevo">+ Crear Nuevo Registro Independiente</option>
+                {turnosAbiertos.map(t => (
+                  <option key={t.id} value={t.id}>
+                    {formatTurnoPendienteLabel(t)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <div>
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">
