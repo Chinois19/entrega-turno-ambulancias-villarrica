@@ -482,8 +482,8 @@ export const DashboardGestionView: React.FC = () => {
         </div>
       </div>
 
-      {/* Panel de Filtros por Tipo de Turno (Filtro interactivo en 1 clic) */}
-      <div className="clinical-card rounded-2xl p-5 space-y-3.5">
+      {/* Panel de Filtros */}
+      <div className="clinical-card rounded-2xl p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <SlidersHorizontal className="w-4 h-4 text-sky-600 dark:text-sky-400" />
@@ -491,24 +491,40 @@ export const DashboardGestionView: React.FC = () => {
               Panel de Filtros
             </h3>
           </div>
-          <button
-            type="button"
-            onClick={() => setFiltroTurno('todos')}
-            className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-all self-start sm:self-auto ${
-              filtroTurno === 'todos'
-                ? 'bg-slate-900 dark:bg-sky-500 text-white dark:text-slate-950 border-slate-900 dark:border-sky-400 shadow-xs'
-                : 'bg-sky-50 dark:bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-300 dark:border-sky-500/40 hover:bg-sky-100 dark:hover:bg-sky-500/25 shadow-xs'
-            }`}
-          >
-            <span>Todos los turnos</span>
-            <span className={`px-1.5 py-0.5 rounded-md text-[11px] font-mono tabular-nums ${
-              filtroTurno === 'todos'
-                ? 'bg-white/20 dark:bg-slate-950/20 text-white dark:text-slate-950'
-                : 'bg-sky-200/70 dark:bg-sky-500/25 text-sky-900 dark:text-sky-200'
-            }`}>
-              {turnos.length}
-            </span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+            {(searchTerm.trim() !== '' || filtroTurno !== 'todos' || filtroEstado !== 'todos') && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchTerm('');
+                  setFiltroTurno('todos');
+                  setFiltroEstado('todos');
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              >
+                <X className="w-3.5 h-3.5" />
+                Limpiar filtros
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setFiltroTurno('todos')}
+              className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-all ${
+                filtroTurno === 'todos'
+                  ? 'bg-slate-900 dark:bg-sky-500 text-white dark:text-slate-950 border-slate-900 dark:border-sky-400 shadow-xs'
+                  : 'bg-sky-50 dark:bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-300 dark:border-sky-500/40 hover:bg-sky-100 dark:hover:bg-sky-500/25 shadow-xs'
+              }`}
+            >
+              <span>Todos los turnos</span>
+              <span className={`px-1.5 py-0.5 rounded-md text-[11px] font-mono tabular-nums ${
+                filtroTurno === 'todos'
+                  ? 'bg-white/20 dark:bg-slate-950/20 text-white dark:text-slate-950'
+                  : 'bg-sky-200/70 dark:bg-sky-500/25 text-sky-900 dark:text-sky-200'
+              }`}>
+                {turnos.length}
+              </span>
+            </button>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -569,47 +585,79 @@ export const DashboardGestionView: React.FC = () => {
             );
           })}
         </div>
-      </div>
 
-      {/* Historial General de Turnos y Exportación */}
-      <div className="clinical-card rounded-2xl p-6 space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div>
-            <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">Historial Oficial de Entregas de Turno</h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Control de trazabilidad horaria y descarga de actas en PDF para acreditación
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
-            <div className="relative flex-1 sm:w-56">
+        {/* Variables de búsqueda y filtrado identificables */}
+        <div className="pt-4 border-t border-slate-200/80 dark:border-slate-800 grid grid-cols-1 md:grid-cols-3 gap-3.5">
+          {/* Variable 1: Búsqueda por folio, patente o funcionario */}
+          <div className="space-y-1.5">
+            <label
+              htmlFor="filtro-busqueda"
+              className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-600 dark:text-slate-400"
+            >
+              <Search className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+              Búsqueda (Folio, Patente o Nombre)
+            </label>
+            <div className="relative">
               <input
+                id="filtro-busqueda"
                 type="text"
                 value={searchTerm}
                 onChange={e => setSearchTerm(e.target.value)}
                 placeholder="Buscar folio, patente, nombre..."
-                className="w-full px-3 py-1.5 pl-8 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-xs"
+                className="w-full px-3 py-2 pl-8 pr-8 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-xs focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500 transition-colors"
               />
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              {searchTerm && (
+                <button
+                  type="button"
+                  onClick={() => setSearchTerm('')}
+                  aria-label="Borrar búsqueda"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
+          </div>
 
+          {/* Variable 2: Tipo de Turno */}
+          <div className="space-y-1.5">
+            <label
+              htmlFor="filtro-tipo-turno"
+              className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-600 dark:text-slate-400"
+            >
+              <Clock className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+              Tipo de Turno
+            </label>
             <select
+              id="filtro-tipo-turno"
               value={filtroTurno}
               onChange={e => setFiltroTurno(e.target.value)}
               aria-label="Filtrar por tipo de turno"
-              className="px-2.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+              className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500 transition-colors"
             >
               <option value="todos">Todos los Turnos</option>
               <option value="Diurno (08:00 - 17:00)">Diurno (08:00 - 17:00)</option>
               <option value="Día (08:00 - 20:00)">Día (08:00 - 20:00)</option>
               <option value="Noche (20:00 - 08:00)">Noche (20:00 - 08:00)</option>
             </select>
+          </div>
 
+          {/* Variable 3: Estado de Entrega */}
+          <div className="space-y-1.5">
+            <label
+              htmlFor="filtro-estado"
+              className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-600 dark:text-slate-400"
+            >
+              <CheckCircle className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+              Estado de Entrega
+            </label>
             <select
+              id="filtro-estado"
               value={filtroEstado}
               onChange={e => setFiltroEstado(e.target.value)}
               aria-label="Filtrar por estado"
-              className="px-2.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+              className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500 transition-colors"
             >
               <option value="todos">Todos los Estados</option>
               <option value="completo">Completos</option>
@@ -618,6 +666,21 @@ export const DashboardGestionView: React.FC = () => {
               <option value="pendiente_conductor">Pendientes Conductor</option>
             </select>
           </div>
+        </div>
+      </div>
+
+      {/* Historial General de Turnos y Exportación */}
+      <div className="clinical-card rounded-2xl p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">Historial Oficial de Entregas de Turno</h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Control de trazabilidad horaria y descarga de actas en PDF para acreditación
+            </p>
+          </div>
+          <span className="inline-flex items-center gap-1.5 self-start sm:self-auto px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 tabular-nums">
+            Mostrando {filteredTurnos.length} de {turnos.length} registros
+          </span>
         </div>
 
         <div className="overflow-x-auto">
