@@ -22,7 +22,10 @@ export const SignaturePad: React.FC<SignaturePadProps> = ({
   const [isDrawing, setIsDrawing] = useState(false);
   const [hasSignature, setHasSignature] = useState(Boolean(savedSignature));
 
+  const isRemoteUrl = Boolean(savedSignature && savedSignature.startsWith('http'));
+
   useEffect(() => {
+    setHasSignature(Boolean(savedSignature));
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -39,13 +42,13 @@ export const SignaturePad: React.FC<SignaturePadProps> = ({
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
-    if (savedSignature) {
+    // Only draw base64 data URLs onto canvas (remote URLs render via <img> overlay so canvas never gets CORS-tainted)
+    if (savedSignature && savedSignature.startsWith('data:image/')) {
       const img = new Image();
       img.onload = () => {
         ctx.drawImage(img, 0, 0, canvas.offsetWidth, canvas.offsetHeight);
       };
       img.src = savedSignature;
-      setHasSignature(true);
     }
   }, [savedSignature]);
 
@@ -53,7 +56,7 @@ export const SignaturePad: React.FC<SignaturePadProps> = ({
     const canvas = canvasRef.current;
     if (!canvas) return { x: 0, y: 0 };
     const rect = canvas.getBoundingClientRect();
-    
+
     if ('touches' in e) {
       return {
         x: e.touches[0].clientX - rect.left,
@@ -68,7 +71,7 @@ export const SignaturePad: React.FC<SignaturePadProps> = ({
   };
 
   const startDrawing = (e: React.MouseEvent | React.TouchEvent) => {
-    if (disabled) return;
+    if (disabled || isRemoteUrl) return;
     e.preventDefault();
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -82,7 +85,7 @@ export const SignaturePad: React.FC<SignaturePadProps> = ({
   };
 
   const draw = (e: React.MouseEvent | React.TouchEvent) => {
-    if (!isDrawing || disabled) return;
+    if (!isDrawing || disabled || isRemoteUrl) return;
     e.preventDefault();
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -107,11 +110,12 @@ export const SignaturePad: React.FC<SignaturePadProps> = ({
   const clear = () => {
     if (disabled) return;
     const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (canvas) {
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+    }
     setHasSignature(false);
     onSave('');
   };
@@ -137,24 +141,32 @@ export const SignaturePad: React.FC<SignaturePadProps> = ({
             className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 transition-colors px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-500/15 border border-slate-200 dark:border-slate-700"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            Limpiar
+            {isRemoteUrl ? "Reemplazar" : "Limpiar"}
           </button>
         )}
       </div>
 
       {/* Lienzo de firma oficial: siempre fondo blanco puro con tinta oscura para nitidez en PDF de Acreditación */}
       <div className="relative border-2 border-dashed border-slate-300 dark:border-slate-600 rounded-lg bg-white overflow-hidden h-32 shadow-inner">
-        <canvas
-          ref={canvasRef}
-          onMouseDown={startDrawing}
-          onMouseMove={draw}
-          onMouseUp={stopDrawing}
-          onMouseLeave={stopDrawing}
-          onTouchStart={startDrawing}
-          onTouchMove={draw}
-          onTouchEnd={stopDrawing}
-          className={`w-full h-full sig-canvas ${disabled ? 'cursor-not-allowed opacity-80' : 'cursor-crosshair'}`}
-        />
+        {isRemoteUrl && savedSignature ? (
+          <img
+            src={savedSignature}
+            alt={label}
+            className="w-full h-full object-contain p-2 pointer-events-none select-none"
+          />
+        ) : (
+          <canvas
+            ref={canvasRef}
+            onMouseDown={startDrawing}
+            onMouseMove={draw}
+            onMouseUp={stopDrawing}
+            onMouseLeave={stopDrawing}
+            onTouchStart={startDrawing}
+            onTouchMove={draw}
+            onTouchEnd={stopDrawing}
+            className={`w-full h-full sig-canvas ${disabled ? 'cursor-not-allowed opacity-80' : 'cursor-crosshair'}`}
+          />
+        )}
         {!hasSignature && !disabled && (
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none text-slate-400 gap-2">
             <PenLine className="w-4 h-4" />
@@ -167,7 +179,7 @@ export const SignaturePad: React.FC<SignaturePadProps> = ({
         <span>Hoja oficial blanca para PDF • Hospital de Villarrica</span>
         {hasSignature && (
           <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-semibold">
-            <Check className="w-3.5 h-3.5" /> Firma capturada
+            <Check className="w-3.5 h-3.5" /> Firma registrada
           </span>
         )}
       </div>

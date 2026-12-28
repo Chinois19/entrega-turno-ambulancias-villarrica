@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { TurnoEntrega, Ambulancia, Novedad, ChecklistConductor, ChecklistTens, TipoTurno, SignatureData } from '../types';
+import { TurnoEntrega, Ambulancia, Novedad, SignatureData } from '../types';
 import { useAuth } from '../context/AuthContext';
 import {
   subscribeTurnos,
@@ -8,8 +8,9 @@ import {
   deleteTurno,
   deleteRegistroConductor,
   deleteRegistroTens,
-  updateTurnoParcial
 } from '../firebase/firestoreService';
+import { FormularioConductorView } from './FormularioConductorView';
+import { FormularioTensView } from './FormularioTensView';
 import {
   SHIFT_OPTIONS,
   evaluarTrazabilidadHoraria,
@@ -22,14 +23,11 @@ import {
   CheckCircle,
   AlertTriangle,
   Truck,
-  HeartPulse,
   Download,
   Search,
-  ShieldCheck,
   Radio,
   Trash2,
   Edit2,
-  Check,
   X,
   SunMedium,
   Sun,
@@ -57,210 +55,12 @@ export const DashboardGestionView: React.FC = () => {
   const [exportingPdfId, setExportingPdfId] = useState<string | null>(null);
   const [feedbackToast, setFeedbackToast] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
 
-  // Estados controlados para Documento CONDUCTOR
-  const [cEditPatente, setCEditPatente] = useState('');
-  const [cEditKilometraje, setCEditKilometraje] = useState<number>(0);
-  const [cEditTurnoTipo, setCEditTurnoTipo] = useState<TipoTurno>('Día (08:00 - 20:00)');
-  const [cEditConductorSaliente, setCEditConductorSaliente] = useState('');
-  const [cEditConductorEntrante, setCEditConductorEntrante] = useState('');
-  const [cEditObsSaliente, setCEditObsSaliente] = useState('');
-  const [cEditObsEntrante, setCEditObsEntrante] = useState('');
-  const [cChecklist, setCChecklist] = useState<ChecklistConductor>({
-    cinturonConductor: 'Operativo',
-    cinturonCopiloto: 'Operativo',
-    permisoCirculacion: true,
-    revisionTecnica: true,
-    tarjetaCombustible: 'Si',
-    bitacoraMovil: 'Si',
-    nivelAceite: 'Normal',
-    nivelAguaRefrigerante: 'Normal',
-    nivelLiquidoFrenos: 'Normal',
-    nivelLiquidoDireccion: 'Normal',
-    nivelCombustible: 'Lleno',
-    estadoAdBlue: 'Normal',
-    estadoNeumaticos: 'Bueno',
-    presionNeumaticos: true,
-    estadoPlumillas: 'Bueno',
-    limpiaparabrisasLuneta: true,
-    exteriorLimpioSinDano: true,
-    pastillasDiscosFrenos: 'Bueno',
-    lucesBalizasSirena: 'Operativo',
-    testigosTablero: 'Normal',
-    sistemaCargaBaterias: 'Bueno',
-    gataElevadora: true,
-    juegoLlaves: true,
-    juegoTriangulos: true,
-    chalecoReflectante: true,
-    ruedaRepuesto: true,
-    pruebaRutaOk: true,
-    lubricacionPuertasOk: true,
-  });
-
-  // Estados controlados para Documento TENS
-  const [tEditTurnoTipo, setTEditTurnoTipo] = useState<TipoTurno>('Día (08:00 - 20:00)');
-  const [tEditTensSaliente, setTEditTensSaliente] = useState('');
-  const [tEditTensEntrante, setTEditTensEntrante] = useState('');
-  const [tEditObsSaliente, setTEditObsSaliente] = useState('');
-  const [tEditObsEntrante, setTEditObsEntrante] = useState('');
-  const [tChecklist, setTChecklist] = useState<ChecklistTens>({
-    camillaSujecionSuperior: 'Operativo',
-    camillaSujecionInferior: 'Operativo',
-    camillaAnclajePiso: 'Operativo',
-    cinturonAsientoCabecera: 'Operativo',
-    cinturonAsientosLaterales: 'Operativo',
-    sillaRuedasAnclaje: 'Operativo',
-    incubadoraAnclaje: 'No Aplica',
-    fijacionBombaInfusion: 'Operativo',
-    fijacionDesfibrilador: 'Operativo',
-    fijacionMonitorSignos: 'Operativo',
-    fijacionBombaAspiracion: 'Operativo',
-    gavetasAlmacenamiento: 'Operativo',
-    cabinaLimpiaDesinfectada: true,
-    oxigenoCilindroLleno: true,
-  });
-
   const abrirModalEdicionConductor = (t: TurnoEntrega) => {
     setTurnoConductorEditando(t);
-    setCEditPatente(t.patente || '');
-    setCEditKilometraje(t.kilometraje || 0);
-    setCEditTurnoTipo(t.turnoTipo || 'Día (08:00 - 20:00)');
-    setCEditConductorSaliente(t.conductorSaliente?.nombre || '');
-    setCEditConductorEntrante(t.conductorEntrante?.nombre || '');
-    setCEditObsSaliente(t.observacionesConductorSaliente || '');
-    setCEditObsEntrante(t.observacionesConductorEntrante || '');
-    if (t.checklistConductor) {
-      setCChecklist({ ...t.checklistConductor });
-    }
   };
 
   const abrirModalEdicionTens = (t: TurnoEntrega) => {
     setTurnoTensEditando(t);
-    setTEditTurnoTipo(t.turnoTipo || 'Día (08:00 - 20:00)');
-    setTEditTensSaliente(t.tensSaliente?.nombre || '');
-    setTEditTensEntrante(t.tensEntrante?.nombre || '');
-    setTEditObsSaliente(t.observacionesTensSaliente || '');
-    setTEditObsEntrante(t.observacionesTensEntrante || '');
-    if (t.checklistTens) {
-      setTChecklist({ ...t.checklistTens });
-    }
-  };
-
-  const guardarEdicionConductor = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!turnoConductorEditando) return;
-    setIsProcessing(true);
-
-    try {
-      const now = new Date().toISOString();
-      const updates: Partial<TurnoEntrega> = {
-        patente: cEditPatente,
-        kilometraje: Number(cEditKilometraje),
-        turnoTipo: cEditTurnoTipo,
-        observacionesConductorSaliente: cEditObsSaliente.trim(),
-        observacionesConductorEntrante: cEditObsEntrante.trim(),
-        checklistConductor: cChecklist,
-        actualizadoEn: now
-      };
-
-      if (cEditConductorSaliente.trim()) {
-        updates.conductorSaliente = {
-          nombre: cEditConductorSaliente.trim(),
-          rut: turnoConductorEditando.conductorSaliente?.rut || '',
-          firmaUrl: turnoConductorEditando.conductorSaliente?.firmaUrl || '',
-          fechaHora: turnoConductorEditando.conductorSaliente?.fechaHora || now
-        };
-      }
-
-      if (cEditConductorEntrante.trim()) {
-        updates.conductorEntrante = {
-          nombre: cEditConductorEntrante.trim(),
-          rut: turnoConductorEditando.conductorEntrante?.rut || '',
-          firmaUrl: turnoConductorEditando.conductorEntrante?.firmaUrl || '',
-          fechaHora: turnoConductorEditando.conductorEntrante?.fechaHora || now
-        };
-      }
-
-      if (!turnoConductorEditando.tensSaliente) {
-        updates.estado = 'pendiente_tens';
-      }
-
-      await updateTurnoParcial(turnoConductorEditando.id, updates);
-
-      setFeedbackToast({
-        type: 'success',
-        msg: `Documento de Conductor del turno ${turnoConductorEditando.codigoFolio} guardado exitosamente.`
-      });
-      setTurnoConductorEditando(null);
-      setTimeout(() => setFeedbackToast(null), 4000);
-    } catch (err: any) {
-      console.error("Error al actualizar formulario conductor:", err);
-      setFeedbackToast({
-        type: 'error',
-        msg: err?.message || "No se pudo actualizar el registro de conductor."
-      });
-      setTimeout(() => setFeedbackToast(null), 5000);
-    } finally {
-      setIsProcessing(false);
-    }
-  };
-
-  const guardarEdicionTens = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!turnoTensEditando) return;
-    setIsProcessing(true);
-
-    try {
-      const now = new Date().toISOString();
-      const updates: Partial<TurnoEntrega> = {
-        turnoTipo: tEditTurnoTipo,
-        observacionesTensSaliente: tEditObsSaliente.trim(),
-        observacionesTensEntrante: tEditObsEntrante.trim(),
-        checklistTens: tChecklist,
-        actualizadoEn: now
-      };
-
-      if (tEditTensSaliente.trim()) {
-        updates.tensSaliente = {
-          nombre: tEditTensSaliente.trim(),
-          rut: turnoTensEditando.tensSaliente?.rut || '',
-          firmaUrl: turnoTensEditando.tensSaliente?.firmaUrl || '',
-          fechaHora: turnoTensEditando.tensSaliente?.fechaHora || now
-        };
-      }
-
-      if (tEditTensEntrante.trim()) {
-        updates.tensEntrante = {
-          nombre: tEditTensEntrante.trim(),
-          rut: turnoTensEditando.tensEntrante?.rut || '',
-          firmaUrl: turnoTensEditando.tensEntrante?.firmaUrl || '',
-          fechaHora: turnoTensEditando.tensEntrante?.fechaHora || now
-        };
-      }
-
-      if (!turnoTensEditando.conductorSaliente) {
-        updates.estado = 'pendiente_conductor';
-      } else {
-        updates.estado = 'completo';
-      }
-
-      await updateTurnoParcial(turnoTensEditando.id, updates);
-
-      setFeedbackToast({
-        type: 'success',
-        msg: `Documento de TENS del turno ${turnoTensEditando.codigoFolio} guardado exitosamente.`
-      });
-      setTurnoTensEditando(null);
-      setTimeout(() => setFeedbackToast(null), 4000);
-    } catch (err: any) {
-      console.error("Error al actualizar formulario TENS:", err);
-      setFeedbackToast({
-        type: 'error',
-        msg: err?.message || "No se pudo actualizar el registro de TENS."
-      });
-      setTimeout(() => setFeedbackToast(null), 5000);
-    } finally {
-      setIsProcessing(false);
-    }
   };
 
   const abrirModalEliminarDesdeModal = (t: TurnoEntrega, tipo: 'conductor' | 'tens') => {
@@ -588,11 +388,6 @@ export const DashboardGestionView: React.FC = () => {
     }
     return true;
   });
-
-  const modalInputClass =
-    'w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-xs font-semibold';
-  const modalSelectSmClass =
-    'w-full p-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100';
 
   return (
     <div className="space-y-6">
@@ -967,560 +762,40 @@ export const DashboardGestionView: React.FC = () => {
         </div>
       </div>
 
-      {/* Modal de Edición de Formulario de CONDUCTOR */}
+      {/* Modal Formulario Original Completo de CONDUCTOR (prellenado desde Auditoría) */}
       {turnoConductorEditando && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-3 sm:p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-3xl w-full p-5 sm:p-6 shadow-2xl border border-slate-200 dark:border-slate-700/80 max-h-[92vh] overflow-y-auto">
-            <div className="flex items-start justify-between pb-3 border-b border-slate-100 dark:border-slate-800 mb-4">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 flex items-center justify-center">
-                  <Truck className="w-5 h-5" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-500/30">
-                      Edición Documento Conductor
-                    </span>
-                    <span className="text-xs font-mono font-bold text-slate-500 dark:text-slate-400">
-                      Folio: {turnoConductorEditando.codigoFolio}
-                    </span>
-                  </div>
-                  <h3 className="text-base font-extrabold text-slate-900 dark:text-white mt-0.5">
-                    Registro de Entrega — Móvil {turnoConductorEditando.patente}
-                  </h3>
-                </div>
-              </div>
-              <button
-                type="button"
-                aria-label="Cerrar modal"
-                onClick={() => setTurnoConductorEditando(null)}
-                className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={guardarEdicionConductor} className="space-y-5">
-              <div className="bg-slate-50 dark:bg-slate-800/50 p-4 rounded-xl border border-slate-200 dark:border-slate-700/80 grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Patente Móvil
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={cEditPatente}
-                    onChange={e => setCEditPatente(e.target.value.toUpperCase())}
-                    className={`${modalInputClass} uppercase font-mono`}
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Kilometraje Móvil
-                  </label>
-                  <input
-                    type="number"
-                    required
-                    value={cEditKilometraje}
-                    onChange={e => setCEditKilometraje(Number(e.target.value))}
-                    className={`${modalInputClass} font-mono tabular-nums`}
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Tipo de Turno
-                  </label>
-                  <select
-                    value={cEditTurnoTipo}
-                    onChange={e => setCEditTurnoTipo(e.target.value as TipoTurno)}
-                    className={modalInputClass}
-                  >
-                    <option value="Diurno (08:00 - 17:00)">Diurno (08:00 - 17:00)</option>
-                    <option value="Día (08:00 - 20:00)">Día (08:00 - 20:00)</option>
-                    <option value="Noche (20:00 - 08:00)">Noche (20:00 - 08:00)</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="bg-slate-50 dark:bg-slate-800/50 p-4 rounded-xl border border-slate-200 dark:border-slate-700/80 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-[11px] font-bold text-emerald-800 dark:text-emerald-300 mb-1">
-                    Conductor Saliente (Entrega)
-                  </label>
-                  <input
-                    type="text"
-                    value={cEditConductorSaliente}
-                    onChange={e => setCEditConductorSaliente(e.target.value)}
-                    placeholder="Nombre completo conductor saliente"
-                    className={`${modalInputClass} mb-2`}
-                  />
-                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Observaciones Saliente</label>
-                  <textarea
-                    rows={2}
-                    value={cEditObsSaliente}
-                    onChange={e => setCEditObsSaliente(e.target.value)}
-                    placeholder="Observaciones de entrega mecánica..."
-                    className={modalInputClass}
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-emerald-800 dark:text-emerald-300 mb-1">
-                    Conductor Entrante (Recibe)
-                  </label>
-                  <input
-                    type="text"
-                    value={cEditConductorEntrante}
-                    onChange={e => setCEditConductorEntrante(e.target.value)}
-                    placeholder="Nombre completo conductor entrante"
-                    className={`${modalInputClass} mb-2`}
-                  />
-                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Observaciones Entrante</label>
-                  <textarea
-                    rows={2}
-                    value={cEditObsEntrante}
-                    onChange={e => setCEditObsEntrante(e.target.value)}
-                    placeholder="Observaciones de recepción..."
-                    className={modalInputClass}
-                  />
-                </div>
-              </div>
-
-              <div className="border border-slate-200 dark:border-slate-700/80 rounded-xl p-4 bg-white dark:bg-slate-900/60 space-y-4">
-                <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
-                  <h4 className="text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
-                    <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                    Pauta de Chequeo Técnico-Mecánico
-                  </h4>
-                  <span className="text-[10px] text-slate-500 dark:text-slate-400 italic">
-                    Modifique los ítems si corresponde
-                  </span>
-                </div>
-
-                <div>
-                  <span className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-2">Fluidos y Mecánica</span>
-                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
-                    <div>
-                      <label className="block text-[10px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Nivel Aceite</label>
-                      <select value={cChecklist.nivelAceite} onChange={e => setCChecklist({ ...cChecklist, nivelAceite: e.target.value as any })} className={modalSelectSmClass}>
-                        <option value="Normal">Normal</option>
-                        <option value="Bajo">Bajo</option>
-                        <option value="Critico">Crítico</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-[10px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Agua / Refrig.</label>
-                      <select value={cChecklist.nivelAguaRefrigerante} onChange={e => setCChecklist({ ...cChecklist, nivelAguaRefrigerante: e.target.value as any })} className={modalSelectSmClass}>
-                        <option value="Normal">Normal</option>
-                        <option value="Bajo">Bajo</option>
-                        <option value="Critico">Crítico</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-[10px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Líq. Frenos</label>
-                      <select value={cChecklist.nivelLiquidoFrenos} onChange={e => setCChecklist({ ...cChecklist, nivelLiquidoFrenos: e.target.value as any })} className={modalSelectSmClass}>
-                        <option value="Normal">Normal</option>
-                        <option value="Bajo">Bajo</option>
-                        <option value="Critico">Crítico</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-[10px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Combustible</label>
-                      <select value={cChecklist.nivelCombustible} onChange={e => setCChecklist({ ...cChecklist, nivelCombustible: e.target.value as any })} className={modalSelectSmClass}>
-                        <option value="Lleno">Lleno</option>
-                        <option value="3/4">3/4</option>
-                        <option value="1/2">1/2</option>
-                        <option value="1/4">1/4</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-[10px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Sistema AdBlue</label>
-                      <select value={cChecklist.estadoAdBlue || 'Normal'} onChange={e => setCChecklist({ ...cChecklist, estadoAdBlue: e.target.value as any })} className={modalSelectSmClass}>
-                        <option value="Normal">Normal</option>
-                        <option value="Bajo">Bajo</option>
-                        <option value="Critico">Crítico</option>
-                        <option value="No Aplica">No Aplica</option>
-                      </select>
-                    </div>
-                  </div>
-                </div>
-
-                <div>
-                  <span className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-2">Componentes y Seguridad</span>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-                    <div>
-                      <label className="block text-[10px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Cinturón Cond.</label>
-                      <select value={cChecklist.cinturonConductor} onChange={e => setCChecklist({ ...cChecklist, cinturonConductor: e.target.value as any })} className={modalSelectSmClass}>
-                        <option value="Operativo">Operativo</option>
-                        <option value="No Operativo">No Operativo</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-[10px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Balizas y Sirena</label>
-                      <select value={cChecklist.lucesBalizasSirena} onChange={e => setCChecklist({ ...cChecklist, lucesBalizasSirena: e.target.value as any })} className={modalSelectSmClass}>
-                        <option value="Operativo">Operativo</option>
-                        <option value="No Operativo">No Operativo</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-[10px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Neumáticos</label>
-                      <select value={cChecklist.estadoNeumaticos} onChange={e => setCChecklist({ ...cChecklist, estadoNeumaticos: e.target.value as any })} className={modalSelectSmClass}>
-                        <option value="Bueno">Bueno</option>
-                        <option value="Regular">Regular</option>
-                        <option value="Malo">Malo</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-[10px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Testigos Tablero</label>
-                      <select value={cChecklist.testigosTablero} onChange={e => setCChecklist({ ...cChecklist, testigosTablero: e.target.value as any })} className={modalSelectSmClass}>
-                        <option value="Normal">Normal</option>
-                        <option value="Alerta">Alerta</option>
-                      </select>
-                    </div>
-                  </div>
-                </div>
-
-                <div>
-                  <span className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-2">Documentación y Herramientas</span>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs text-slate-700 dark:text-slate-200">
-                    {[
-                      { k: 'permisoCirculacion', l: 'Permiso Circulación' },
-                      { k: 'revisionTecnica', l: 'Revisión Técnica' },
-                      { k: 'ruedaRepuesto', l: 'Rueda de Repuesto' },
-                      { k: 'gataElevadora', l: 'Gata y Llaves' },
-                      { k: 'chalecoReflectante', l: 'Chaleco y Triángulos' },
-                      { k: 'pruebaRutaOk', l: 'Prueba en Ruta OK' },
-                    ].map(item => (
-                      <label key={item.k} className="flex items-center gap-2 p-2 rounded-lg border border-slate-200 dark:border-slate-700/80 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={Boolean((cChecklist as any)[item.k])}
-                          onChange={e => setCChecklist({ ...cChecklist, [item.k]: e.target.checked })}
-                          className="w-4 h-4 accent-emerald-600 rounded"
-                        />
-                        <span>{item.l}</span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              {/* Vista previa de firmas digitales registradas (Conductores) */}
-              {(turnoConductorEditando.conductorSaliente?.firmaUrl || turnoConductorEditando.conductorEntrante?.firmaUrl) && (
-                <div className="border border-slate-200 dark:border-slate-700/80 rounded-xl p-4 bg-slate-50/70 dark:bg-slate-800/40 space-y-3">
-                  <span className="block text-[11px] font-bold text-slate-600 dark:text-slate-300">
-                    Firmas Electrónicas Registradas (Conductores)
-                  </span>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div className="p-2.5 rounded-lg bg-white border border-slate-200 text-center">
-                      <span className="block text-[10px] font-bold text-slate-500 mb-1">Firma Conductor Saliente</span>
-                      {turnoConductorEditando.conductorSaliente?.firmaUrl ? (
-                        <img
-                          src={turnoConductorEditando.conductorSaliente.firmaDataUrl || turnoConductorEditando.conductorSaliente.firmaUrl}
-                          alt="Firma Conductor Saliente"
-                          className="h-16 mx-auto object-contain"
-                        />
-                      ) : (
-                        <span className="text-[11px] text-slate-400 italic block py-5">Sin firma</span>
-                      )}
-                    </div>
-                    <div className="p-2.5 rounded-lg bg-white border border-slate-200 text-center">
-                      <span className="block text-[10px] font-bold text-slate-500 mb-1">Firma Conductor Entrante</span>
-                      {turnoConductorEditando.conductorEntrante?.firmaUrl ? (
-                        <img
-                          src={turnoConductorEditando.conductorEntrante.firmaDataUrl || turnoConductorEditando.conductorEntrante.firmaUrl}
-                          alt="Firma Conductor Entrante"
-                          className="h-16 mx-auto object-contain"
-                        />
-                      ) : (
-                        <span className="text-[11px] text-slate-400 italic block py-5">Sin firma</span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800 flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => abrirModalEliminarDesdeModal(turnoConductorEditando, 'conductor')}
-                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/15 text-xs font-bold transition-colors border border-rose-200 dark:border-rose-500/30"
-                >
-                  <Trash2 className="w-4 h-4" />
-                  <span>Eliminar Registro / Turno</span>
-                </button>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setTurnoConductorEditando(null)}
-                    className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold"
-                  >
-                    Cancelar
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={isProcessing}
-                    className="flex items-center gap-1.5 px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md disabled:opacity-50"
-                  >
-                    <Check className="w-4 h-4" />
-                    <span>{isProcessing ? "Guardando..." : "Guardar Modificación"}</span>
-                  </button>
-                </div>
-              </div>
-            </form>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-2 sm:p-4">
+          <div className="bg-slate-100 dark:bg-[#070c18] rounded-3xl max-w-5xl w-full p-4 sm:p-6 shadow-2xl border border-slate-200 dark:border-slate-800 max-h-[94vh] overflow-y-auto">
+            <FormularioConductorView
+              key={turnoConductorEditando.id}
+              turnoAEditar={turnoConductorEditando}
+              onSaved={(msg) => {
+                setTurnoConductorEditando(null);
+                setFeedbackToast({ type: 'success', msg });
+                setTimeout(() => setFeedbackToast(null), 4500);
+              }}
+              onCancel={() => setTurnoConductorEditando(null)}
+              onRequestDelete={() => abrirModalEliminarDesdeModal(turnoConductorEditando, 'conductor')}
+            />
           </div>
         </div>
       )}
 
-      {/* Modal de Edición de Formulario de TENS */}
+      {/* Modal Formulario Original Completo de TENS (prellenado desde Auditoría) */}
       {turnoTensEditando && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-3 sm:p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-3xl w-full p-5 sm:p-6 shadow-2xl border border-slate-200 dark:border-slate-700/80 max-h-[92vh] overflow-y-auto">
-            <div className="flex items-start justify-between pb-3 border-b border-slate-100 dark:border-slate-800 mb-4">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-teal-100 dark:bg-teal-500/20 text-teal-700 dark:text-teal-300 flex items-center justify-center">
-                  <HeartPulse className="w-5 h-5" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-[10px] font-bold text-teal-700 dark:text-teal-300 bg-teal-50 dark:bg-teal-500/15 px-2 py-0.5 rounded-full border border-teal-200 dark:border-teal-500/30">
-                      Edición Documento TENS
-                    </span>
-                    <span className="text-xs font-mono font-bold text-slate-500 dark:text-slate-400">
-                      Folio: {turnoTensEditando.codigoFolio}
-                    </span>
-                  </div>
-                  <h3 className="text-base font-extrabold text-slate-900 dark:text-white mt-0.5">
-                    Cabina Sanitaria y Equipamiento — Móvil {turnoTensEditando.patente}
-                  </h3>
-                </div>
-              </div>
-              <button
-                type="button"
-                aria-label="Cerrar modal"
-                onClick={() => setTurnoTensEditando(null)}
-                className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={guardarEdicionTens} className="space-y-5">
-              <div className="bg-slate-50 dark:bg-slate-800/50 p-4 rounded-xl border border-slate-200 dark:border-slate-700/80">
-                <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Tipo de Turno
-                </label>
-                <select
-                  value={tEditTurnoTipo}
-                  onChange={e => setTEditTurnoTipo(e.target.value as TipoTurno)}
-                  className={modalInputClass}
-                >
-                  <option value="Diurno (08:00 - 17:00)">Diurno (08:00 - 17:00)</option>
-                  <option value="Día (08:00 - 20:00)">Día (08:00 - 20:00)</option>
-                  <option value="Noche (20:00 - 08:00)">Noche (20:00 - 08:00)</option>
-                </select>
-              </div>
-
-              <div className="bg-slate-50 dark:bg-slate-800/50 p-4 rounded-xl border border-slate-200 dark:border-slate-700/80 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-[11px] font-bold text-teal-800 dark:text-teal-300 mb-1">
-                    TENS Saliente (Entrega)
-                  </label>
-                  <input
-                    type="text"
-                    value={tEditTensSaliente}
-                    onChange={e => setTEditTensSaliente(e.target.value)}
-                    placeholder="Nombre completo TENS saliente"
-                    className={`${modalInputClass} mb-2`}
-                  />
-                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Observaciones TENS Saliente</label>
-                  <textarea
-                    rows={2}
-                    value={tEditObsSaliente}
-                    onChange={e => setTEditObsSaliente(e.target.value)}
-                    placeholder="Observaciones clínicas o de cabina..."
-                    className={modalInputClass}
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-teal-800 dark:text-teal-300 mb-1">
-                    TENS Entrante (Recibe)
-                  </label>
-                  <input
-                    type="text"
-                    value={tEditTensEntrante}
-                    onChange={e => setTEditTensEntrante(e.target.value)}
-                    placeholder="Nombre completo TENS entrante"
-                    className={`${modalInputClass} mb-2`}
-                  />
-                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Observaciones TENS Entrante</label>
-                  <textarea
-                    rows={2}
-                    value={tEditObsEntrante}
-                    onChange={e => setTEditObsEntrante(e.target.value)}
-                    placeholder="Observaciones de recepción cabina..."
-                    className={modalInputClass}
-                  />
-                </div>
-              </div>
-
-              <div className="border border-slate-200 dark:border-slate-700/80 rounded-xl p-4 bg-white dark:bg-slate-900/60 space-y-4">
-                <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
-                  <h4 className="text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
-                    <ShieldCheck className="w-4 h-4 text-teal-600 dark:text-teal-400" />
-                    Pauta de Cabina Sanitaria (Fijaciones y Equipos Médicos)
-                  </h4>
-                </div>
-
-                <div>
-                  <span className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-2">Camilla y Sujeción</span>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
-                    <div>
-                      <label className="block text-[10px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Sujeción Superior</label>
-                      <select value={tChecklist.camillaSujecionSuperior} onChange={e => setTChecklist({ ...tChecklist, camillaSujecionSuperior: e.target.value as any })} className={modalSelectSmClass}>
-                        <option value="Operativo">Operativo</option>
-                        <option value="No Operativo">No Operativo</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-[10px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Sujeción Inferior</label>
-                      <select value={tChecklist.camillaSujecionInferior} onChange={e => setTChecklist({ ...tChecklist, camillaSujecionInferior: e.target.value as any })} className={modalSelectSmClass}>
-                        <option value="Operativo">Operativo</option>
-                        <option value="No Operativo">No Operativo</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-[10px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Anclaje al Piso</label>
-                      <select value={tChecklist.camillaAnclajePiso} onChange={e => setTChecklist({ ...tChecklist, camillaAnclajePiso: e.target.value as any })} className={modalSelectSmClass}>
-                        <option value="Operativo">Operativo</option>
-                        <option value="No Operativo">No Operativo</option>
-                      </select>
-                    </div>
-                  </div>
-                </div>
-
-                <div>
-                  <span className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-2">Equipos Médicos Críticos</span>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-                    {[
-                      { k: 'fijacionDesfibrilador', l: 'Fijación Desfibrilador' },
-                      { k: 'fijacionMonitorSignos', l: 'Monitor Signos' },
-                      { k: 'fijacionBombaInfusion', l: 'Bomba Infusión' },
-                      { k: 'fijacionBombaAspiracion', l: 'Bomba Aspiración' },
-                    ].map(item => (
-                      <div key={item.k}>
-                        <label className="block text-[10px] font-semibold text-slate-600 dark:text-slate-400 mb-1">{item.l}</label>
-                        <select
-                          value={(tChecklist as any)[item.k]}
-                          onChange={e => setTChecklist({ ...tChecklist, [item.k]: e.target.value as any })}
-                          className={modalSelectSmClass}
-                        >
-                          <option value="Operativo">Operativo</option>
-                          <option value="No Operativo">No Operativo</option>
-                          <option value="No Aplica">No Aplica</option>
-                        </select>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <span className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-2">Bioseguridad y Cabina</span>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs text-slate-700 dark:text-slate-200">
-                    <div>
-                      <label className="block text-[10px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Gavetas Almacenaje</label>
-                      <select value={tChecklist.gavetasAlmacenamiento} onChange={e => setTChecklist({ ...tChecklist, gavetasAlmacenamiento: e.target.value as any })} className={modalSelectSmClass}>
-                        <option value="Operativo">Operativo</option>
-                        <option value="No Operativo">No Operativo</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-[10px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Cinturón Cabecera</label>
-                      <select value={tChecklist.cinturonAsientoCabecera} onChange={e => setTChecklist({ ...tChecklist, cinturonAsientoCabecera: e.target.value as any })} className={modalSelectSmClass}>
-                        <option value="Operativo">Operativo</option>
-                        <option value="No Operativo">No Operativo</option>
-                      </select>
-                    </div>
-                    <label className="flex items-center gap-2 p-2 rounded-lg border border-slate-200 dark:border-slate-700/80 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
-                      <input type="checkbox" checked={tChecklist.cabinaLimpiaDesinfectada} onChange={e => setTChecklist({ ...tChecklist, cabinaLimpiaDesinfectada: e.target.checked })} className="w-4 h-4 accent-teal-600 rounded" />
-                      <span>Cabina Desinfectada</span>
-                    </label>
-                    <label className="flex items-center gap-2 p-2 rounded-lg border border-slate-200 dark:border-slate-700/80 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
-                      <input type="checkbox" checked={tChecklist.oxigenoCilindroLleno} onChange={e => setTChecklist({ ...tChecklist, oxigenoCilindroLleno: e.target.checked })} className="w-4 h-4 accent-teal-600 rounded" />
-                      <span>Oxígeno Lleno</span>
-                    </label>
-                  </div>
-                </div>
-              </div>
-
-              {/* Vista previa de firmas digitales registradas (TENS) */}
-              {(turnoTensEditando.tensSaliente?.firmaUrl || turnoTensEditando.tensEntrante?.firmaUrl) && (
-                <div className="border border-slate-200 dark:border-slate-700/80 rounded-xl p-4 bg-slate-50/70 dark:bg-slate-800/40 space-y-3">
-                  <span className="block text-[11px] font-bold text-slate-600 dark:text-slate-300">
-                    Firmas Electrónicas Registradas (TENS)
-                  </span>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div className="p-2.5 rounded-lg bg-white border border-slate-200 text-center">
-                      <span className="block text-[10px] font-bold text-slate-500 mb-1">Firma TENS Saliente</span>
-                      {turnoTensEditando.tensSaliente?.firmaUrl ? (
-                        <img
-                          src={turnoTensEditando.tensSaliente.firmaDataUrl || turnoTensEditando.tensSaliente.firmaUrl}
-                          alt="Firma TENS Saliente"
-                          className="h-16 mx-auto object-contain"
-                        />
-                      ) : (
-                        <span className="text-[11px] text-slate-400 italic block py-5">Sin firma</span>
-                      )}
-                    </div>
-                    <div className="p-2.5 rounded-lg bg-white border border-slate-200 text-center">
-                      <span className="block text-[10px] font-bold text-slate-500 mb-1">Firma TENS Entrante</span>
-                      {turnoTensEditando.tensEntrante?.firmaUrl ? (
-                        <img
-                          src={turnoTensEditando.tensEntrante.firmaDataUrl || turnoTensEditando.tensEntrante.firmaUrl}
-                          alt="Firma TENS Entrante"
-                          className="h-16 mx-auto object-contain"
-                        />
-                      ) : (
-                        <span className="text-[11px] text-slate-400 italic block py-5">Sin firma</span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800 flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => abrirModalEliminarDesdeModal(turnoTensEditando, 'tens')}
-                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/15 text-xs font-bold transition-colors border border-rose-200 dark:border-rose-500/30"
-                >
-                  <Trash2 className="w-4 h-4" />
-                  <span>Eliminar Registro / Turno</span>
-                </button>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setTurnoTensEditando(null)}
-                    className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold"
-                  >
-                    Cancelar
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={isProcessing}
-                    className="flex items-center gap-1.5 px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow-md disabled:opacity-50"
-                  >
-                    <Check className="w-4 h-4" />
-                    <span>{isProcessing ? "Guardando..." : "Guardar Modificación TENS"}</span>
-                  </button>
-                </div>
-              </div>
-            </form>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-2 sm:p-4">
+          <div className="bg-slate-100 dark:bg-[#070c18] rounded-3xl max-w-5xl w-full p-4 sm:p-6 shadow-2xl border border-slate-200 dark:border-slate-800 max-h-[94vh] overflow-y-auto">
+            <FormularioTensView
+              key={turnoTensEditando.id}
+              turnoAEditar={turnoTensEditando}
+              onSaved={(msg) => {
+                setTurnoTensEditando(null);
+                setFeedbackToast({ type: 'success', msg });
+                setTimeout(() => setFeedbackToast(null), 4500);
+              }}
+              onCancel={() => setTurnoTensEditando(null)}
+              onRequestDelete={() => abrirModalEliminarDesdeModal(turnoTensEditando, 'tens')}
+            />
           </div>
         </div>
       )}

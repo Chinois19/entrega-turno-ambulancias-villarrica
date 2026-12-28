@@ -1,9 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { Ambulancia, ChecklistConductor, TurnoEntrega, Novedad, TipoTurno } from '../types';
-import { getAmbulancias, getTurnos, saveTurno, saveNovedad, uploadSignature, getUsuarios } from '../firebase/firestoreService';
+import {
+  getAmbulancias,
+  getTurnos,
+  saveTurno,
+  updateTurnoParcial,
+  saveNovedad,
+  uploadSignature,
+  getUsuarios,
+} from '../firebase/firestoreService';
 import { SignaturePad } from '../components/SignaturePad';
 import { ShiftSelector } from '../components/ShiftSelector';
+import { isoToLocalDateTimeInput, localDateTimeInputToIso } from '../utils/shiftUtils';
 import {
   CheckCircle,
   FileText,
@@ -16,59 +25,99 @@ import {
   Truck,
   X,
   Clock,
+  Calendar,
+  Trash2,
 } from 'lucide-react';
 
-export const FormularioConductorView: React.FC = () => {
+export interface FormularioConductorViewProps {
+  turnoAEditar?: TurnoEntrega;
+  onSaved?: (message: string) => void;
+  onCancel?: () => void;
+  onRequestDelete?: () => void;
+}
+
+const DEFAULT_CHECKLIST_CONDUCTOR: ChecklistConductor = {
+  cinturonConductor: 'Operativo',
+  cinturonCopiloto: 'Operativo',
+  permisoCirculacion: true,
+  revisionTecnica: true,
+  tarjetaCombustible: 'Si',
+  bitacoraMovil: 'Si',
+  nivelAceite: 'Normal',
+  nivelAguaRefrigerante: 'Normal',
+  nivelLiquidoFrenos: 'Normal',
+  nivelLiquidoDireccion: 'Normal',
+  nivelCombustible: 'Lleno',
+  estadoAdBlue: 'Normal',
+  estadoNeumaticos: 'Bueno',
+  presionNeumaticos: true,
+  estadoPlumillas: 'Bueno',
+  limpiaparabrisasLuneta: true,
+  exteriorLimpioSinDano: true,
+  pastillasDiscosFrenos: 'Bueno',
+  lucesBalizasSirena: 'Operativo',
+  testigosTablero: 'Normal',
+  sistemaCargaBaterias: 'Bueno',
+  gataElevadora: true,
+  juegoLlaves: true,
+  juegoTriangulos: true,
+  chalecoReflectante: true,
+  ruedaRepuesto: true,
+  pruebaRutaOk: true,
+  lubricacionPuertasOk: true,
+};
+
+export const FormularioConductorView: React.FC<FormularioConductorViewProps> = ({
+  turnoAEditar,
+  onSaved,
+  onCancel,
+  onRequestDelete,
+}) => {
+  const isEditMode = Boolean(turnoAEditar);
   const { currentUser } = useAuth();
   const [ambulancias, setAmbulancias] = useState<Ambulancia[]>([]);
   const [conductores, setConductores] = useState<{ rut: string; nombre: string }[]>([]);
   const [, setTurnosExistentes] = useState<TurnoEntrega[]>([]);
-  const [selectedPatente, setSelectedPatente] = useState('');
-  const [kilometraje, setKilometraje] = useState<number>(0);
-  const [turnoTipo, setTurnoTipo] = useState<TipoTurno>('Día (08:00 - 20:00)');
+  const [selectedPatente, setSelectedPatente] = useState(turnoAEditar?.patente || '');
+  const [kilometraje, setKilometraje] = useState<number>(turnoAEditar?.kilometraje || 0);
+  const [fechaEntrega, setFechaEntrega] = useState<string>(() =>
+    isoToLocalDateTimeInput(turnoAEditar?.fecha)
+  );
+  const [turnoTipo, setTurnoTipo] = useState<TipoTurno>(
+    turnoAEditar?.turnoTipo || 'Día (08:00 - 20:00)'
+  );
 
   // Conductor saliente y entrante
-  const [rutSaliente, setRutSaliente] = useState(currentUser?.rut || '');
-  const [nombreSaliente, setNombreSaliente] = useState(currentUser?.nombre || '');
-  const [firmaSaliente, setFirmaSaliente] = useState('');
-  const [obsSaliente, setObsSaliente] = useState('');
+  const [rutSaliente, setRutSaliente] = useState(
+    turnoAEditar ? turnoAEditar.conductorSaliente?.rut || '' : currentUser?.rut || ''
+  );
+  const [nombreSaliente, setNombreSaliente] = useState(
+    turnoAEditar ? turnoAEditar.conductorSaliente?.nombre || '' : currentUser?.nombre || ''
+  );
+  const [firmaSaliente, setFirmaSaliente] = useState(
+    turnoAEditar?.conductorSaliente?.firmaDataUrl || turnoAEditar?.conductorSaliente?.firmaUrl || ''
+  );
+  const [obsSaliente, setObsSaliente] = useState(
+    turnoAEditar?.observacionesConductorSaliente || ''
+  );
 
-  const [rutEntrante, setRutEntrante] = useState('');
-  const [nombreEntrante, setNombreEntrante] = useState('');
-  const [firmaEntrante, setFirmaEntrante] = useState('');
-  const [obsEntrante, setObsEntrante] = useState('');
+  const [rutEntrante, setRutEntrante] = useState(turnoAEditar?.conductorEntrante?.rut || '');
+  const [nombreEntrante, setNombreEntrante] = useState(
+    turnoAEditar?.conductorEntrante?.nombre || ''
+  );
+  const [firmaEntrante, setFirmaEntrante] = useState(
+    turnoAEditar?.conductorEntrante?.firmaDataUrl || turnoAEditar?.conductorEntrante?.firmaUrl || ''
+  );
+  const [obsEntrante, setObsEntrante] = useState(
+    turnoAEditar?.observacionesConductorEntrante || ''
+  );
 
   // Checklist Conductor
-  const [checklist, setChecklist] = useState<ChecklistConductor>({
-    cinturonConductor: 'Operativo',
-    cinturonCopiloto: 'Operativo',
-    permisoCirculacion: true,
-    revisionTecnica: true,
-    tarjetaCombustible: 'Si',
-    bitacoraMovil: 'Si',
-    nivelAceite: 'Normal',
-    nivelAguaRefrigerante: 'Normal',
-    nivelLiquidoFrenos: 'Normal',
-    nivelLiquidoDireccion: 'Normal',
-    nivelCombustible: 'Lleno',
-    estadoAdBlue: 'Normal',
-    estadoNeumaticos: 'Bueno',
-    presionNeumaticos: true,
-    estadoPlumillas: 'Bueno',
-    limpiaparabrisasLuneta: true,
-    exteriorLimpioSinDano: true,
-    pastillasDiscosFrenos: 'Bueno',
-    lucesBalizasSirena: 'Operativo',
-    testigosTablero: 'Normal',
-    sistemaCargaBaterias: 'Bueno',
-    gataElevadora: true,
-    juegoLlaves: true,
-    juegoTriangulos: true,
-    chalecoReflectante: true,
-    ruedaRepuesto: true,
-    pruebaRutaOk: true,
-    lubricacionPuertasOk: true,
-  });
+  const [checklist, setChecklist] = useState<ChecklistConductor>(() =>
+    turnoAEditar?.checklistConductor
+      ? { ...DEFAULT_CHECKLIST_CONDUCTOR, ...turnoAEditar.checklistConductor }
+      : { ...DEFAULT_CHECKLIST_CONDUCTOR }
+  );
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -81,7 +130,7 @@ export const FormularioConductorView: React.FC = () => {
   const loadData = async () => {
     const ambs = await getAmbulancias();
     setAmbulancias(ambs);
-    if (ambs.length > 0 && !selectedPatente) {
+    if (!turnoAEditar && ambs.length > 0 && !selectedPatente) {
       setSelectedPatente(ambs[0].patente);
       setKilometraje(ambs[0].kilometrajeActual);
     }
@@ -97,9 +146,11 @@ export const FormularioConductorView: React.FC = () => {
 
   const handlePatenteChange = (pat: string) => {
     setSelectedPatente(pat);
-    const amb = ambulancias.find(a => a.patente === pat);
-    if (amb) {
-      setKilometraje(amb.kilometrajeActual);
+    if (!isEditMode) {
+      const amb = ambulancias.find(a => a.patente === pat);
+      if (amb) {
+        setKilometraje(amb.kilometrajeActual);
+      }
     }
   };
 
@@ -130,7 +181,7 @@ export const FormularioConductorView: React.FC = () => {
       return;
     }
 
-    if (!firmaSaliente || !firmaEntrante) {
+    if (!isEditMode && (!firmaSaliente || !firmaEntrante)) {
       setErrorMessage("Es obligatorio que ambos conductores firmen en pantalla digital para validez de Acreditación.");
       return;
     }
@@ -138,13 +189,77 @@ export const FormularioConductorView: React.FC = () => {
     setIsSubmitting(true);
     try {
       const now = new Date().toISOString();
-      const folio = `ENT-COND-${Date.now().toString().slice(-8)}`;
+      const fechaIso = localDateTimeInputToIso(fechaEntrega);
+      const folio = turnoAEditar ? turnoAEditar.codigoFolio : `ENT-COND-${Date.now().toString().slice(-8)}`;
 
-      const [urlSaliente, urlEntrante] = await Promise.all([
-        firmaSaliente ? uploadSignature(folio, 'conductor_saliente', firmaSaliente) : Promise.resolve(''),
-        firmaEntrante ? uploadSignature(folio, 'conductor_entrante', firmaEntrante) : Promise.resolve(''),
-      ]);
+      // Upload only newly drawn base64 signatures; preserve existing remote URLs untouched
+      let urlSaliente = turnoAEditar?.conductorSaliente?.firmaUrl || '';
+      let dataUrlSaliente = turnoAEditar?.conductorSaliente?.firmaDataUrl;
+      if (firmaSaliente.startsWith('data:image/')) {
+        urlSaliente = await uploadSignature(folio, 'conductor_saliente', firmaSaliente);
+        dataUrlSaliente = firmaSaliente;
+      } else if (!firmaSaliente) {
+        urlSaliente = '';
+        dataUrlSaliente = undefined;
+      } else if (firmaSaliente.startsWith('http')) {
+        urlSaliente = firmaSaliente;
+      }
 
+      let urlEntrante = turnoAEditar?.conductorEntrante?.firmaUrl || '';
+      let dataUrlEntrante = turnoAEditar?.conductorEntrante?.firmaDataUrl;
+      if (firmaEntrante.startsWith('data:image/')) {
+        urlEntrante = await uploadSignature(folio, 'conductor_entrante', firmaEntrante);
+        dataUrlEntrante = firmaEntrante;
+      } else if (!firmaEntrante) {
+        urlEntrante = '';
+        dataUrlEntrante = undefined;
+      } else if (firmaEntrante.startsWith('http')) {
+        urlEntrante = firmaEntrante;
+      }
+
+      // ─── MODO EDICIÓN / REGULARIZACIÓN DESDE AUDITORÍA ───
+      if (turnoAEditar) {
+        const updates: Partial<TurnoEntrega> = {
+          patente: selectedPatente,
+          fecha: fechaIso,
+          turnoTipo,
+          kilometraje: Number(kilometraje),
+          conductorSaliente: {
+            nombre: nombreSaliente.trim(),
+            rut: rutSaliente || turnoAEditar.conductorSaliente?.rut || '',
+            firmaUrl: urlSaliente,
+            ...(dataUrlSaliente ? { firmaDataUrl: dataUrlSaliente } : {}),
+            fechaHora: turnoAEditar.conductorSaliente?.fechaHora || fechaIso,
+          },
+          conductorEntrante: {
+            nombre: nombreEntrante.trim(),
+            rut: rutEntrante || turnoAEditar.conductorEntrante?.rut || '',
+            firmaUrl: urlEntrante,
+            ...(dataUrlEntrante ? { firmaDataUrl: dataUrlEntrante } : {}),
+            fechaHora: turnoAEditar.conductorEntrante?.fechaHora || fechaIso,
+          },
+          observacionesConductorSaliente: obsSaliente.trim(),
+          observacionesConductorEntrante: obsEntrante.trim(),
+          checklistConductor: checklist,
+          estado: turnoAEditar.tensSaliente
+            ? turnoAEditar.estado === 'con_novedades'
+              ? 'con_novedades'
+              : 'completo'
+            : 'pendiente_tens',
+          actualizadoEn: now,
+        };
+
+        await updateTurnoParcial(turnoAEditar.id, updates);
+        const msg = `Documento de Conductor (${folio}) actualizado correctamente.`;
+        if (onSaved) {
+          onSaved(msg);
+        } else {
+          setSuccessMessage(msg);
+        }
+        return;
+      }
+
+      // ─── MODO NUEVO REGISTRO ───
       const novedadesParaCrear: Novedad[] = [];
 
       if (checklist.cinturonConductor === 'No Operativo' || checklist.cinturonCopiloto === 'No Operativo') {
@@ -263,7 +378,7 @@ export const FormularioConductorView: React.FC = () => {
         id: folio,
         codigoFolio: folio,
         patente: selectedPatente,
-        fecha: now,
+        fecha: fechaIso,
         turnoTipo: turnoTipo,
         kilometraje: Number(kilometraje),
         estado: novedadesParaCrear.length > 0 ? 'con_novedades' : 'pendiente_tens',
@@ -272,14 +387,14 @@ export const FormularioConductorView: React.FC = () => {
           rut: rutSaliente,
           firmaUrl: urlSaliente,
           firmaDataUrl: firmaSaliente,
-          fechaHora: now
+          fechaHora: fechaIso
         },
         conductorEntrante: {
           nombre: nombreEntrante,
           rut: rutEntrante,
           firmaUrl: urlEntrante,
           firmaDataUrl: firmaEntrante,
-          fechaHora: now
+          fechaHora: fechaIso
         },
         observacionesConductorSaliente: obsSaliente,
         observacionesConductorEntrante: obsEntrante,
@@ -297,9 +412,10 @@ export const FormularioConductorView: React.FC = () => {
       setFirmaEntrante('');
       setObsSaliente('');
       setObsEntrante('');
+      setFechaEntrega(isoToLocalDateTimeInput());
     } catch (err: any) {
       setErrorMessage(err.message || "Error al registrar la entrega de turno.");
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (!isEditMode) window.scrollTo({ top: 0, behavior: 'smooth' });
     } finally {
       setIsSubmitting(false);
     }
@@ -318,29 +434,56 @@ export const FormularioConductorView: React.FC = () => {
     return '';
   };
 
+  const patenteNotInList = selectedPatente && !ambulancias.some(a => a.patente === selectedPatente);
+  const salienteNotInList = nombreSaliente && !conductores.some(c => c.nombre === nombreSaliente);
+  const entranteNotInList = nombreEntrante && !conductores.some(c => c.nombre === nombreEntrante);
+
   return (
-    <div className="max-w-5xl mx-auto space-y-6 pb-12">
+    <div className={isEditMode ? "space-y-5" : "max-w-5xl mx-auto space-y-6 pb-12"}>
       {/* Header Banner */}
-      <div className="bg-gradient-to-r from-sky-800 via-sky-900 to-slate-900 dark:from-sky-950 dark:via-slate-900 dark:to-slate-950 rounded-2xl p-6 text-white shadow-lg border border-sky-700/30 dark:border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-gradient-to-r from-sky-800 via-sky-900 to-slate-900 dark:from-sky-950 dark:via-slate-900 dark:to-slate-950 rounded-2xl p-5 sm:p-6 text-white shadow-lg border border-sky-700/30 dark:border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-sky-400/20 text-sky-200 text-xs font-semibold mb-2 border border-sky-400/20">
-            <Truck className="w-4 h-4" /> Módulo Conductores
+          <div className="flex flex-wrap items-center gap-2 mb-2">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-400/20 text-sky-200 text-xs font-semibold border border-sky-400/20">
+              <Truck className="w-3.5 h-3.5" />
+              {isEditMode ? 'Edición / Completación desde Auditoría' : 'Módulo Conductores'}
+            </span>
+            {turnoAEditar && (
+              <span className="px-2.5 py-1 rounded-full bg-white/10 text-white text-xs font-mono font-bold border border-white/15">
+                Folio: {turnoAEditar.codigoFolio}
+              </span>
+            )}
           </div>
-          <h2 className="text-2xl font-extrabold tracking-tight">Entrega y Recepción de Turno — Conductor</h2>
-          <p className="text-sm text-sky-100/80 mt-1">
+          <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight">
+            Entrega y Recepción de Turno — Conductor
+          </h2>
+          <p className="text-xs sm:text-sm text-sky-100/80 mt-1">
             Pauta de Mantenimiento Preventivo y Trazabilidad Horaria • Hospital de Villarrica
           </p>
         </div>
-        <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/10 border border-white/15 text-xs font-semibold self-start md:self-center">
-          <Clock className="w-4 h-4 text-sky-300" />
-          <span className="font-mono tabular-nums">{turnoTipo}</span>
+
+        <div className="flex items-center gap-2 self-start md:self-center">
+          <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/10 border border-white/15 text-xs font-semibold">
+            <Clock className="w-4 h-4 text-sky-300" />
+            <span className="font-mono tabular-nums">{turnoTipo}</span>
+          </div>
+          {onCancel && (
+            <button
+              type="button"
+              onClick={onCancel}
+              aria-label="Cerrar formulario"
+              className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors border border-white/15"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Notificaciones Flotantes */}
+      {/* Notificaciones */}
       {successMessage && (
-        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 max-w-xl w-[92%]">
-          <div className="p-4 rounded-2xl bg-emerald-600 dark:bg-emerald-700 text-white shadow-2xl border border-emerald-400/50 flex items-center justify-between gap-3">
+        <div className={isEditMode ? "p-4 rounded-xl bg-emerald-600 text-white flex items-center justify-between gap-3" : "fixed top-20 left-1/2 -translate-x-1/2 z-50 max-w-xl w-[92%]"}>
+          <div className={isEditMode ? "flex items-center gap-3 flex-1" : "p-4 rounded-2xl bg-emerald-600 dark:bg-emerald-700 text-white shadow-2xl border border-emerald-400/50 flex items-center justify-between gap-3"}>
             <div className="flex items-center gap-3">
               <div className="p-2 bg-white/15 rounded-xl">
                 <CheckCircle className="w-5 h-5 text-white flex-shrink-0" />
@@ -365,8 +508,8 @@ export const FormularioConductorView: React.FC = () => {
       )}
 
       {errorMessage && (
-        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 max-w-xl w-[92%]">
-          <div className="p-4 rounded-2xl bg-rose-600 dark:bg-rose-700 text-white shadow-2xl border border-rose-400/50 flex items-center justify-between gap-3">
+        <div className={isEditMode ? "p-4 rounded-xl bg-rose-600 text-white flex items-center justify-between gap-3" : "fixed top-20 left-1/2 -translate-x-1/2 z-50 max-w-xl w-[92%]"}>
+          <div className={isEditMode ? "flex items-center gap-3 flex-1" : "p-4 rounded-2xl bg-rose-600 dark:bg-rose-700 text-white shadow-2xl border border-rose-400/50 flex items-center justify-between gap-3"}>
             <div className="flex items-center gap-3">
               <div className="p-2 bg-white/15 rounded-xl">
                 <AlertCircle className="w-5 h-5 text-white flex-shrink-0" />
@@ -391,14 +534,28 @@ export const FormularioConductorView: React.FC = () => {
       )}
 
       <form onSubmit={handleSubmit} className="space-y-6">
-        {/* 1. Identificación del Móvil y Turno */}
+        {/* 1. Identificación del Móvil, Fecha y Tipo de Turno */}
         <section className="clinical-card rounded-2xl p-6 space-y-5">
           <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
             <Gauge className="w-5 h-5 text-sky-600 dark:text-sky-400" />
-            1. Identificación del Móvil y Tipo de Turno
+            1. Identificación del Móvil, Fecha y Tipo de Turno
           </h3>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 flex items-center gap-1.5">
+                <Calendar className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+                <span>Fecha y Hora de Entrega de Turno</span>
+              </label>
+              <input
+                type="datetime-local"
+                required
+                value={fechaEntrega}
+                onChange={e => setFechaEntrega(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-sky-500 text-sm font-mono font-bold tabular-nums bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+              />
+            </div>
+
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                 Placa Patente del Móvil
@@ -408,6 +565,9 @@ export const FormularioConductorView: React.FC = () => {
                 onChange={e => handlePatenteChange(e.target.value)}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-sky-500 text-sm font-bold bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
               >
+                {patenteNotInList && (
+                  <option value={selectedPatente}>{selectedPatente} (Registrado en Turno)</option>
+                )}
                 {ambulancias.map(a => (
                   <option key={a.patente} value={a.patente}>
                     {a.patente} — {a.nombreMovil} ({a.modelo})
@@ -511,7 +671,7 @@ export const FormularioConductorView: React.FC = () => {
                 <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer">
                   <input
                     type="radio"
-                    name="tarjetaCombustible"
+                    name={`tarjetaCombustible-${turnoAEditar?.id || 'new'}`}
                     value="Si"
                     checked={checklist.tarjetaCombustible === 'Si'}
                     onChange={() => setChecklist({ ...checklist, tarjetaCombustible: 'Si' })}
@@ -521,7 +681,7 @@ export const FormularioConductorView: React.FC = () => {
                 <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer">
                   <input
                     type="radio"
-                    name="tarjetaCombustible"
+                    name={`tarjetaCombustible-${turnoAEditar?.id || 'new'}`}
                     value="No"
                     checked={checklist.tarjetaCombustible === 'No'}
                     onChange={() => setChecklist({ ...checklist, tarjetaCombustible: 'No' })}
@@ -537,7 +697,7 @@ export const FormularioConductorView: React.FC = () => {
                 <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer">
                   <input
                     type="radio"
-                    name="bitacoraMovil"
+                    name={`bitacoraMovil-${turnoAEditar?.id || 'new'}`}
                     value="Si"
                     checked={checklist.bitacoraMovil === 'Si'}
                     onChange={() => setChecklist({ ...checklist, bitacoraMovil: 'Si' })}
@@ -547,7 +707,7 @@ export const FormularioConductorView: React.FC = () => {
                 <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer">
                   <input
                     type="radio"
-                    name="bitacoraMovil"
+                    name={`bitacoraMovil-${turnoAEditar?.id || 'new'}`}
                     value="No"
                     checked={checklist.bitacoraMovil === 'No'}
                     onChange={() => setChecklist({ ...checklist, bitacoraMovil: 'No' })}
@@ -750,6 +910,9 @@ export const FormularioConductorView: React.FC = () => {
                   className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-semibold bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
                 >
                   <option value="">Seleccione conductor saliente...</option>
+                  {salienteNotInList && (
+                    <option value={nombreSaliente}>{nombreSaliente} {rutSaliente ? `(${rutSaliente})` : ''}</option>
+                  )}
                   {conductores.map(c => (
                     <option key={c.rut} value={c.nombre}>
                       {c.nombre} ({c.rut})
@@ -814,6 +977,9 @@ export const FormularioConductorView: React.FC = () => {
                   className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-semibold bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
                 >
                   <option value="">Seleccione conductor entrante...</option>
+                  {entranteNotInList && (
+                    <option value={nombreEntrante}>{nombreEntrante} {rutEntrante ? `(${rutEntrante})` : ''}</option>
+                  )}
                   {conductores.map(c => (
                     <option key={c.rut} value={c.nombre}>
                       {c.nombre} ({c.rut})
@@ -869,15 +1035,45 @@ export const FormularioConductorView: React.FC = () => {
         </section>
 
         {/* Submit Bar */}
-        <div className="flex items-center justify-end gap-4 pt-2">
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="flex items-center gap-2 px-7 py-3.5 bg-sky-600 hover:bg-sky-700 dark:bg-sky-500 dark:hover:bg-sky-400 text-white dark:text-slate-950 font-bold rounded-xl shadow-lg shadow-sky-600/20 transition-all text-sm disabled:opacity-50"
-          >
-            <Check className="w-5 h-5" />
-            <span>{isSubmitting ? "Registrando Entrega..." : "Registrar Entrega de Turno Conductor"}</span>
-          </button>
+        <div className="flex items-center justify-between gap-3 pt-2 flex-wrap">
+          {isEditMode && onRequestDelete ? (
+            <button
+              type="button"
+              onClick={onRequestDelete}
+              className="flex items-center gap-1.5 px-4 py-3 rounded-xl text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-xs font-bold transition-colors"
+            >
+              <Trash2 className="w-4 h-4" />
+              <span>Eliminar Registro / Turno</span>
+            </button>
+          ) : (
+            <span />
+          )}
+
+          <div className="flex items-center gap-3 ml-auto">
+            {onCancel && (
+              <button
+                type="button"
+                onClick={onCancel}
+                className="px-5 py-3 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 text-sm font-bold transition-colors"
+              >
+                Cancelar
+              </button>
+            )}
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="flex items-center gap-2 px-7 py-3 bg-sky-600 hover:bg-sky-700 dark:bg-sky-500 dark:hover:bg-sky-400 text-white dark:text-slate-950 font-bold rounded-xl shadow-lg shadow-sky-600/20 transition-all text-sm disabled:opacity-50"
+            >
+              <Check className="w-5 h-5" />
+              <span>
+                {isSubmitting
+                  ? "Guardando..."
+                  : isEditMode
+                  ? "Guardar Modificación Conductor"
+                  : "Registrar Entrega de Turno Conductor"}
+              </span>
+            </button>
+          </div>
         </div>
       </form>
     </div>

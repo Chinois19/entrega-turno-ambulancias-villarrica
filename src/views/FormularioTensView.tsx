@@ -1,9 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { Ambulancia, ChecklistTens, TurnoEntrega, Novedad, TipoTurno } from '../types';
-import { getAmbulancias, getTurnos, saveTurno, saveNovedad, uploadSignature, getUsuarios } from '../firebase/firestoreService';
+import {
+  getAmbulancias,
+  getTurnos,
+  saveTurno,
+  updateTurnoParcial,
+  saveNovedad,
+  uploadSignature,
+  getUsuarios,
+} from '../firebase/firestoreService';
 import { SignaturePad } from '../components/SignaturePad';
 import { ShiftSelector } from '../components/ShiftSelector';
+import { isoToLocalDateTimeInput, localDateTimeInputToIso } from '../utils/shiftUtils';
 import {
   HeartPulse,
   CheckCircle,
@@ -14,45 +23,81 @@ import {
   Layers,
   X,
   Clock,
+  Calendar,
+  Trash2,
 } from 'lucide-react';
 
-export const FormularioTensView: React.FC = () => {
+export interface FormularioTensViewProps {
+  turnoAEditar?: TurnoEntrega;
+  onSaved?: (message: string) => void;
+  onCancel?: () => void;
+  onRequestDelete?: () => void;
+}
+
+const DEFAULT_CHECKLIST_TENS: ChecklistTens = {
+  camillaSujecionSuperior: 'Operativo',
+  camillaSujecionInferior: 'Operativo',
+  camillaAnclajePiso: 'Operativo',
+  cinturonAsientoCabecera: 'Operativo',
+  cinturonAsientosLaterales: 'Operativo',
+  sillaRuedasAnclaje: 'Operativo',
+  incubadoraAnclaje: 'No Aplica',
+  fijacionBombaInfusion: 'Operativo',
+  fijacionDesfibrilador: 'Operativo',
+  fijacionMonitorSignos: 'Operativo',
+  fijacionBombaAspiracion: 'Operativo',
+  gavetasAlmacenamiento: 'Operativo',
+  cabinaLimpiaDesinfectada: true,
+  oxigenoCilindroLleno: true,
+};
+
+export const FormularioTensView: React.FC<FormularioTensViewProps> = ({
+  turnoAEditar,
+  onSaved,
+  onCancel,
+  onRequestDelete,
+}) => {
+  const isEditMode = Boolean(turnoAEditar);
   const { currentUser } = useAuth();
   const [ambulancias, setAmbulancias] = useState<Ambulancia[]>([]);
   const [tensList, setTensList] = useState<{ rut: string; nombre: string }[]>([]);
-  const [selectedPatente, setSelectedPatente] = useState('');
-  const [turnoTipo, setTurnoTipo] = useState<TipoTurno>('Día (08:00 - 20:00)');
+  const [selectedPatente, setSelectedPatente] = useState(turnoAEditar?.patente || '');
+  const [fechaEntrega, setFechaEntrega] = useState<string>(() =>
+    isoToLocalDateTimeInput(turnoAEditar?.fecha)
+  );
+  const [turnoTipo, setTurnoTipo] = useState<TipoTurno>(
+    turnoAEditar?.turnoTipo || 'Día (08:00 - 20:00)'
+  );
   const [turnosAbiertos, setTurnosAbiertos] = useState<TurnoEntrega[]>([]);
-  const [turnoSeleccionadoId, setTurnoSeleccionadoId] = useState<string>('nuevo');
+  const [turnoSeleccionadoId, setTurnoSeleccionadoId] = useState<string>(
+    turnoAEditar ? turnoAEditar.id : 'nuevo'
+  );
 
   // TENS Saliente y Entrante
-  const [nombreSaliente, setNombreSaliente] = useState(currentUser?.nombre || '');
-  const [rutSaliente, setRutSaliente] = useState(currentUser?.rut || '');
-  const [firmaSaliente, setFirmaSaliente] = useState('');
-  const [obsSaliente, setObsSaliente] = useState('');
+  const [nombreSaliente, setNombreSaliente] = useState(
+    turnoAEditar ? turnoAEditar.tensSaliente?.nombre || '' : currentUser?.nombre || ''
+  );
+  const [rutSaliente, setRutSaliente] = useState(
+    turnoAEditar ? turnoAEditar.tensSaliente?.rut || '' : currentUser?.rut || ''
+  );
+  const [firmaSaliente, setFirmaSaliente] = useState(
+    turnoAEditar?.tensSaliente?.firmaDataUrl || turnoAEditar?.tensSaliente?.firmaUrl || ''
+  );
+  const [obsSaliente, setObsSaliente] = useState(turnoAEditar?.observacionesTensSaliente || '');
 
-  const [nombreEntrante, setNombreEntrante] = useState('');
-  const [rutEntrante, setRutEntrante] = useState('');
-  const [firmaEntrante, setFirmaEntrante] = useState('');
-  const [obsEntrante, setObsEntrante] = useState('');
+  const [nombreEntrante, setNombreEntrante] = useState(turnoAEditar?.tensEntrante?.nombre || '');
+  const [rutEntrante, setRutEntrante] = useState(turnoAEditar?.tensEntrante?.rut || '');
+  const [firmaEntrante, setFirmaEntrante] = useState(
+    turnoAEditar?.tensEntrante?.firmaDataUrl || turnoAEditar?.tensEntrante?.firmaUrl || ''
+  );
+  const [obsEntrante, setObsEntrante] = useState(turnoAEditar?.observacionesTensEntrante || '');
 
   // Checklist Cabina Sanitaria (Fijaciones y Equipamiento)
-  const [checklist, setChecklist] = useState<ChecklistTens>({
-    camillaSujecionSuperior: 'Operativo',
-    camillaSujecionInferior: 'Operativo',
-    camillaAnclajePiso: 'Operativo',
-    cinturonAsientoCabecera: 'Operativo',
-    cinturonAsientosLaterales: 'Operativo',
-    sillaRuedasAnclaje: 'Operativo',
-    incubadoraAnclaje: 'No Aplica',
-    fijacionBombaInfusion: 'Operativo',
-    fijacionDesfibrilador: 'Operativo',
-    fijacionMonitorSignos: 'Operativo',
-    fijacionBombaAspiracion: 'Operativo',
-    gavetasAlmacenamiento: 'Operativo',
-    cabinaLimpiaDesinfectada: true,
-    oxigenoCilindroLleno: true,
-  });
+  const [checklist, setChecklist] = useState<ChecklistTens>(() =>
+    turnoAEditar?.checklistTens
+      ? { ...DEFAULT_CHECKLIST_TENS, ...turnoAEditar.checklistTens }
+      : { ...DEFAULT_CHECKLIST_TENS }
+  );
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -65,7 +110,7 @@ export const FormularioTensView: React.FC = () => {
   const loadData = async () => {
     const ambs = await getAmbulancias();
     setAmbulancias(ambs);
-    if (ambs.length > 0 && !selectedPatente) {
+    if (!turnoAEditar && ambs.length > 0 && !selectedPatente) {
       setSelectedPatente(ambs[0].patente);
     }
     const t = await getTurnos();
@@ -106,7 +151,7 @@ export const FormularioTensView: React.FC = () => {
       return;
     }
 
-    if (!firmaSaliente || !firmaEntrante) {
+    if (!isEditMode && (!firmaSaliente || !firmaEntrante)) {
       setErrorMessage("Es obligatorio que ambos TENS firmen digitalmente en la pantalla para validar la acreditación del turno.");
       return;
     }
@@ -114,13 +159,80 @@ export const FormularioTensView: React.FC = () => {
     setIsSubmitting(true);
     try {
       const now = new Date().toISOString();
-      const folio = turnoSeleccionadoId !== 'nuevo' ? turnoSeleccionadoId : `ENT-TENS-${Date.now().toString().slice(-8)}`;
+      const fechaIso = localDateTimeInputToIso(fechaEntrega);
+      const folio = turnoAEditar
+        ? turnoAEditar.codigoFolio
+        : turnoSeleccionadoId !== 'nuevo'
+        ? turnoSeleccionadoId
+        : `ENT-TENS-${Date.now().toString().slice(-8)}`;
 
-      const [urlSaliente, urlEntrante] = await Promise.all([
-        firmaSaliente ? uploadSignature(folio, 'tens_saliente', firmaSaliente) : Promise.resolve(''),
-        firmaEntrante ? uploadSignature(folio, 'tens_entrante', firmaEntrante) : Promise.resolve(''),
-      ]);
+      // Upload only newly drawn base64 signatures; preserve existing remote URLs untouched
+      let urlSaliente = turnoAEditar?.tensSaliente?.firmaUrl || '';
+      let dataUrlSaliente = turnoAEditar?.tensSaliente?.firmaDataUrl;
+      if (firmaSaliente.startsWith('data:image/')) {
+        urlSaliente = await uploadSignature(folio, 'tens_saliente', firmaSaliente);
+        dataUrlSaliente = firmaSaliente;
+      } else if (!firmaSaliente) {
+        urlSaliente = '';
+        dataUrlSaliente = undefined;
+      } else if (firmaSaliente.startsWith('http')) {
+        urlSaliente = firmaSaliente;
+      }
 
+      let urlEntrante = turnoAEditar?.tensEntrante?.firmaUrl || '';
+      let dataUrlEntrante = turnoAEditar?.tensEntrante?.firmaDataUrl;
+      if (firmaEntrante.startsWith('data:image/')) {
+        urlEntrante = await uploadSignature(folio, 'tens_entrante', firmaEntrante);
+        dataUrlEntrante = firmaEntrante;
+      } else if (!firmaEntrante) {
+        urlEntrante = '';
+        dataUrlEntrante = undefined;
+      } else if (firmaEntrante.startsWith('http')) {
+        urlEntrante = firmaEntrante;
+      }
+
+      // ─── MODO EDICIÓN / COMPLETACIÓN DESDE AUDITORÍA ───
+      if (turnoAEditar) {
+        const updates: Partial<TurnoEntrega> = {
+          patente: selectedPatente,
+          fecha: fechaIso,
+          turnoTipo,
+          tensSaliente: {
+            nombre: nombreSaliente.trim(),
+            rut: rutSaliente || turnoAEditar.tensSaliente?.rut || '',
+            firmaUrl: urlSaliente,
+            ...(dataUrlSaliente ? { firmaDataUrl: dataUrlSaliente } : {}),
+            fechaHora: turnoAEditar.tensSaliente?.fechaHora || fechaIso,
+          },
+          tensEntrante: {
+            nombre: nombreEntrante.trim(),
+            rut: rutEntrante || turnoAEditar.tensEntrante?.rut || '',
+            firmaUrl: urlEntrante,
+            ...(dataUrlEntrante ? { firmaDataUrl: dataUrlEntrante } : {}),
+            fechaHora: turnoAEditar.tensEntrante?.fechaHora || fechaIso,
+          },
+          observacionesTensSaliente: obsSaliente.trim(),
+          observacionesTensEntrante: obsEntrante.trim(),
+          checklistTens: checklist,
+          estado: turnoAEditar.conductorSaliente
+            ? turnoAEditar.estado === 'con_novedades'
+              ? 'con_novedades'
+              : 'completo'
+            : 'pendiente_conductor',
+          actualizadoEn: now,
+        };
+
+        await updateTurnoParcial(turnoAEditar.id, updates);
+        const msg = `Documento de TENS (${folio}) actualizado correctamente.`;
+        if (onSaved) {
+          onSaved(msg);
+        } else {
+          setSuccessMessage(msg);
+        }
+        return;
+      }
+
+      // ─── MODO NUEVO REGISTRO / VINCULACIÓN ───
       const novedades: Novedad[] = [];
 
       if (
@@ -197,14 +309,14 @@ export const FormularioTensView: React.FC = () => {
             rut: rutSaliente,
             firmaUrl: urlSaliente,
             firmaDataUrl: firmaSaliente,
-            fechaHora: now
+            fechaHora: fechaIso
           },
           tensEntrante: {
             nombre: nombreEntrante,
             rut: rutEntrante,
             firmaUrl: urlEntrante,
             firmaDataUrl: firmaEntrante,
-            fechaHora: now
+            fechaHora: fechaIso
           },
           observacionesTensSaliente: obsSaliente,
           observacionesTensEntrante: obsEntrante,
@@ -217,7 +329,7 @@ export const FormularioTensView: React.FC = () => {
           id: folio,
           codigoFolio: folio,
           patente: selectedPatente,
-          fecha: now,
+          fecha: fechaIso,
           turnoTipo: turnoTipo,
           kilometraje: 0,
           estado: novedades.length > 0 ? 'con_novedades' : 'pendiente_conductor',
@@ -226,14 +338,14 @@ export const FormularioTensView: React.FC = () => {
             rut: rutSaliente,
             firmaUrl: urlSaliente,
             firmaDataUrl: firmaSaliente,
-            fechaHora: now
+            fechaHora: fechaIso
           },
           tensEntrante: {
             nombre: nombreEntrante,
             rut: rutEntrante,
             firmaUrl: urlEntrante,
             firmaDataUrl: firmaEntrante,
-            fechaHora: now
+            fechaHora: fechaIso
           },
           observacionesTensSaliente: obsSaliente,
           observacionesTensEntrante: obsEntrante,
@@ -252,10 +364,11 @@ export const FormularioTensView: React.FC = () => {
       setFirmaEntrante('');
       setObsSaliente('');
       setObsEntrante('');
+      setFechaEntrega(isoToLocalDateTimeInput());
       loadData();
     } catch (err: any) {
       setErrorMessage(err.message || "Error al registrar la entrega de TENS.");
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (!isEditMode) window.scrollTo({ top: 0, behavior: 'smooth' });
     } finally {
       setIsSubmitting(false);
     }
@@ -269,29 +382,56 @@ export const FormularioTensView: React.FC = () => {
   const selectBoxClass =
     'w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-500';
 
+  const patenteNotInList = selectedPatente && !ambulancias.some(a => a.patente === selectedPatente);
+  const salienteNotInList = nombreSaliente && !tensList.some(t => t.nombre === nombreSaliente);
+  const entranteNotInList = nombreEntrante && !tensList.some(t => t.nombre === nombreEntrante);
+
   return (
-    <div className="max-w-5xl mx-auto space-y-6 pb-12">
+    <div className={isEditMode ? "space-y-5" : "max-w-5xl mx-auto space-y-6 pb-12"}>
       {/* Banner */}
-      <div className="bg-gradient-to-r from-teal-800 via-teal-900 to-slate-900 dark:from-teal-950 dark:via-slate-900 dark:to-slate-950 rounded-2xl p-6 text-white shadow-lg border border-teal-700/30 dark:border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-gradient-to-r from-teal-800 via-teal-900 to-slate-900 dark:from-teal-950 dark:via-slate-900 dark:to-slate-950 rounded-2xl p-5 sm:p-6 text-white shadow-lg border border-teal-700/30 dark:border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-teal-400/20 text-teal-200 text-xs font-semibold mb-2 border border-teal-400/20">
-            <HeartPulse className="w-4 h-4" /> Módulo Cabina Sanitaria TENS
+          <div className="flex flex-wrap items-center gap-2 mb-2">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-teal-400/20 text-teal-200 text-xs font-semibold border border-teal-400/20">
+              <HeartPulse className="w-3.5 h-3.5" />
+              {isEditMode ? 'Edición / Completación desde Auditoría' : 'Módulo Cabina Sanitaria TENS'}
+            </span>
+            {turnoAEditar && (
+              <span className="px-2.5 py-1 rounded-full bg-white/10 text-white text-xs font-mono font-bold border border-white/15">
+                Folio: {turnoAEditar.codigoFolio}
+              </span>
+            )}
           </div>
-          <h2 className="text-2xl font-extrabold tracking-tight">Entrega y Recepción Cabina Sanitaria (TENS)</h2>
-          <p className="text-sm text-teal-100/80 mt-1">
+          <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight">
+            Entrega y Recepción Cabina Sanitaria (TENS)
+          </h2>
+          <p className="text-xs sm:text-sm text-teal-100/80 mt-1">
             Pauta Oficial de Fijaciones, Equipamiento Biomédico y Trazabilidad Horaria
           </p>
         </div>
-        <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/10 border border-white/15 text-xs font-semibold self-start md:self-center">
-          <Clock className="w-4 h-4 text-teal-300" />
-          <span className="font-mono tabular-nums">{turnoTipo}</span>
+
+        <div className="flex items-center gap-2 self-start md:self-center">
+          <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/10 border border-white/15 text-xs font-semibold">
+            <Clock className="w-4 h-4 text-teal-300" />
+            <span className="font-mono tabular-nums">{turnoTipo}</span>
+          </div>
+          {onCancel && (
+            <button
+              type="button"
+              onClick={onCancel}
+              aria-label="Cerrar formulario"
+              className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors border border-white/15"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Notificaciones Flotantes */}
+      {/* Notificaciones */}
       {successMessage && (
-        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 max-w-xl w-[92%]">
-          <div className="p-4 rounded-2xl bg-emerald-600 dark:bg-emerald-700 text-white shadow-2xl border border-emerald-400/50 flex items-center justify-between gap-3">
+        <div className={isEditMode ? "p-4 rounded-xl bg-emerald-600 text-white flex items-center justify-between gap-3" : "fixed top-20 left-1/2 -translate-x-1/2 z-50 max-w-xl w-[92%]"}>
+          <div className={isEditMode ? "flex items-center gap-3 flex-1" : "p-4 rounded-2xl bg-emerald-600 dark:bg-emerald-700 text-white shadow-2xl border border-emerald-400/50 flex items-center justify-between gap-3"}>
             <div className="flex items-center gap-3">
               <div className="p-2 bg-white/15 rounded-xl">
                 <CheckCircle className="w-5 h-5 text-white flex-shrink-0" />
@@ -316,8 +456,8 @@ export const FormularioTensView: React.FC = () => {
       )}
 
       {errorMessage && (
-        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 max-w-xl w-[92%]">
-          <div className="p-4 rounded-2xl bg-rose-600 dark:bg-rose-700 text-white shadow-2xl border border-rose-400/50 flex items-center justify-between gap-3">
+        <div className={isEditMode ? "p-4 rounded-xl bg-rose-600 text-white flex items-center justify-between gap-3" : "fixed top-20 left-1/2 -translate-x-1/2 z-50 max-w-xl w-[92%]"}>
+          <div className={isEditMode ? "flex items-center gap-3 flex-1" : "p-4 rounded-2xl bg-rose-600 dark:bg-rose-700 text-white shadow-2xl border border-rose-400/50 flex items-center justify-between gap-3"}>
             <div className="flex items-center gap-3">
               <div className="p-2 bg-white/15 rounded-xl">
                 <AlertCircle className="w-5 h-5 text-white flex-shrink-0" />
@@ -342,14 +482,28 @@ export const FormularioTensView: React.FC = () => {
       )}
 
       <form onSubmit={handleSubmit} className="space-y-6">
-        {/* 1. Ambulancia, Vinculación y Turno */}
+        {/* 1. Ambulancia, Fecha, Vinculación y Turno */}
         <section className="clinical-card rounded-2xl p-6 space-y-5">
           <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
             <Layers className="w-5 h-5 text-teal-600 dark:text-teal-400" />
-            1. Ambulancia, Vinculación y Tipo de Turno
+            1. Ambulancia, Fecha y Tipo de Turno
           </h3>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className={`grid grid-cols-1 ${isEditMode ? 'md:grid-cols-2' : 'md:grid-cols-3'} gap-4`}>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 flex items-center gap-1.5">
+                <Calendar className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+                <span>Fecha y Hora de Entrega de Turno</span>
+              </label>
+              <input
+                type="datetime-local"
+                required
+                value={fechaEntrega}
+                onChange={e => setFechaEntrega(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-teal-500 text-sm font-mono font-bold tabular-nums bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+              />
+            </div>
+
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                 Placa Patente
@@ -359,6 +513,9 @@ export const FormularioTensView: React.FC = () => {
                 onChange={e => setSelectedPatente(e.target.value)}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-teal-500 text-sm font-bold bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
               >
+                {patenteNotInList && (
+                  <option value={selectedPatente}>{selectedPatente} (Registrado en Turno)</option>
+                )}
                 {ambulancias.map(a => (
                   <option key={a.patente} value={a.patente}>
                     {a.patente} — {a.nombreMovil}
@@ -367,30 +524,33 @@ export const FormularioTensView: React.FC = () => {
               </select>
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                Vincular a Turno Abierto (Opcional)
-              </label>
-              <select
-                value={turnoSeleccionadoId}
-                onChange={e => {
-                  setTurnoSeleccionadoId(e.target.value);
-                  const sel = turnosAbiertos.find(x => x.id === e.target.value);
-                  if (sel) {
-                    setSelectedPatente(sel.patente);
-                    setTurnoTipo(sel.turnoTipo);
-                  }
-                }}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-teal-500 text-sm font-semibold bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
-              >
-                <option value="nuevo">+ Crear Nuevo Registro Independiente</option>
-                {turnosAbiertos.map(t => (
-                  <option key={t.id} value={t.id}>
-                    Folio {t.codigoFolio} ({t.patente} — {t.conductorSaliente?.nombre || 'Conductor'} • {t.turnoTipo})
-                  </option>
-                ))}
-              </select>
-            </div>
+            {!isEditMode && (
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  Vincular a Turno Abierto (Opcional)
+                </label>
+                <select
+                  value={turnoSeleccionadoId}
+                  onChange={e => {
+                    setTurnoSeleccionadoId(e.target.value);
+                    const sel = turnosAbiertos.find(x => x.id === e.target.value);
+                    if (sel) {
+                      setSelectedPatente(sel.patente);
+                      setTurnoTipo(sel.turnoTipo);
+                      setFechaEntrega(isoToLocalDateTimeInput(sel.fecha));
+                    }
+                  }}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-teal-500 text-sm font-semibold bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+                >
+                  <option value="nuevo">+ Crear Nuevo Registro Independiente</option>
+                  {turnosAbiertos.map(t => (
+                    <option key={t.id} value={t.id}>
+                      Folio {t.codigoFolio} ({t.patente} — {t.conductorSaliente?.nombre || 'Conductor'} • {new Date(t.fecha).toLocaleDateString('es-CL')})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
 
           <div>
@@ -590,6 +750,9 @@ export const FormularioTensView: React.FC = () => {
                   className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-semibold bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
                 >
                   <option value="">Seleccione TENS saliente...</option>
+                  {salienteNotInList && (
+                    <option value={nombreSaliente}>{nombreSaliente} {rutSaliente ? `(${rutSaliente})` : ''}</option>
+                  )}
                   {tensList.map(t => (
                     <option key={t.rut} value={t.nombre}>
                       {t.nombre} ({t.rut})
@@ -654,6 +817,9 @@ export const FormularioTensView: React.FC = () => {
                   className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-semibold bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
                 >
                   <option value="">Seleccione TENS entrante...</option>
+                  {entranteNotInList && (
+                    <option value={nombreEntrante}>{nombreEntrante} {rutEntrante ? `(${rutEntrante})` : ''}</option>
+                  )}
                   {tensList.map(t => (
                     <option key={t.rut} value={t.nombre}>
                       {t.nombre} ({t.rut})
@@ -709,15 +875,45 @@ export const FormularioTensView: React.FC = () => {
         </section>
 
         {/* Submit Bar */}
-        <div className="flex items-center justify-end gap-4 pt-2">
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="flex items-center gap-2 px-7 py-3.5 bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 font-bold rounded-xl shadow-lg shadow-teal-600/20 transition-all text-sm disabled:opacity-50"
-          >
-            <Check className="w-5 h-5" />
-            <span>{isSubmitting ? "Registrando Cabina Sanitaria..." : "Guardar Entrega de Turno TENS"}</span>
-          </button>
+        <div className="flex items-center justify-between gap-3 pt-2 flex-wrap">
+          {isEditMode && onRequestDelete ? (
+            <button
+              type="button"
+              onClick={onRequestDelete}
+              className="flex items-center gap-1.5 px-4 py-3 rounded-xl text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-xs font-bold transition-colors"
+            >
+              <Trash2 className="w-4 h-4" />
+              <span>Eliminar Registro / Turno</span>
+            </button>
+          ) : (
+            <span />
+          )}
+
+          <div className="flex items-center gap-3 ml-auto">
+            {onCancel && (
+              <button
+                type="button"
+                onClick={onCancel}
+                className="px-5 py-3 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 text-sm font-bold transition-colors"
+              >
+                Cancelar
+              </button>
+            )}
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="flex items-center gap-2 px-7 py-3 bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 font-bold rounded-xl shadow-lg shadow-teal-600/20 transition-all text-sm disabled:opacity-50"
+            >
+              <Check className="w-5 h-5" />
+              <span>
+                {isSubmitting
+                  ? "Guardando..."
+                  : isEditMode
+                  ? "Guardar Modificación TENS"
+                  : "Guardar Entrega de Turno TENS"}
+              </span>
+            </button>
+          </div>
         </div>
       </form>
     </div>

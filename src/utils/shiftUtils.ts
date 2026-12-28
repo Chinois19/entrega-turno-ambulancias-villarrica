@@ -140,3 +140,23 @@ export function getShiftBadgeClasses(turnoTipo?: string): string {
   }
   return 'bg-sky-50 text-sky-800 border-sky-200 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-500/30';
 }
+
+/**
+ * Formats an ISO string (or current time if omitted) into local YYYY-MM-DDTHH:mm
+ * for HTML <input type="datetime-local"> without UTC timezone drift.
+ */
+export function isoToLocalDateTimeInput(iso?: string): string {
+  const d = iso ? new Date(iso) : new Date();
+  const safe = Number.isNaN(d.getTime()) ? new Date() : d;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${safe.getFullYear()}-${pad(safe.getMonth() + 1)}-${pad(safe.getDate())}T${pad(safe.getHours())}:${pad(safe.getMinutes())}`;
+}
+
+/**
+ * Converts a local YYYY-MM-DDTHH:mm string back to ISO string.
+ */
+export function localDateTimeInputToIso(localValue: string): string {
+  if (!localValue) return new Date().toISOString();
+  const d = new Date(localValue);
+  return Number.isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
+}
