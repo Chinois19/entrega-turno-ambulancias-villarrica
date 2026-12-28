@@ -1,5 +1,5 @@
 import React, { useRef, useState, useEffect } from 'react';
-import { RotateCcw, Check, PenLine } from 'lucide-react';
+import { RotateCcw, Check, PenLine, AlertCircle } from 'lucide-react';
 
 interface SignaturePadProps {
   label: string;
@@ -8,6 +8,8 @@ interface SignaturePadProps {
   onSave: (dataUrl: string) => void;
   savedSignature?: string;
   disabled?: boolean;
+  required?: boolean;
+  showError?: boolean;
 }
 
 export const SignaturePad: React.FC<SignaturePadProps> = ({
@@ -17,15 +19,21 @@ export const SignaturePad: React.FC<SignaturePadProps> = ({
   onSave,
   savedSignature,
   disabled = false,
+  required = true,
+  showError = false,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [isDrawing, setIsDrawing] = useState(false);
   const [hasSignature, setHasSignature] = useState(Boolean(savedSignature));
+  const hasDrawnStrokeRef = useRef<boolean>(Boolean(savedSignature));
+  const strokePointsRef = useRef<number>(0);
 
   const isRemoteUrl = Boolean(savedSignature && savedSignature.startsWith('http'));
 
   useEffect(() => {
-    setHasSignature(Boolean(savedSignature));
+    const exists = Boolean(savedSignature);
+    setHasSignature(exists);
+    hasDrawnStrokeRef.current = exists;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -81,6 +89,7 @@ export const SignaturePad: React.FC<SignaturePadProps> = ({
     const { x, y } = getCoordinates(e);
     ctx.beginPath();
     ctx.moveTo(x, y);
+    strokePointsRef.current = 0;
     setIsDrawing(true);
   };
 
@@ -95,14 +104,18 @@ export const SignaturePad: React.FC<SignaturePadProps> = ({
     const { x, y } = getCoordinates(e);
     ctx.lineTo(x, y);
     ctx.stroke();
-    setHasSignature(true);
+    strokePointsRef.current += 1;
+    if (strokePointsRef.current >= 2) {
+      hasDrawnStrokeRef.current = true;
+      setHasSignature(true);
+    }
   };
 
   const stopDrawing = () => {
     if (!isDrawing) return;
     setIsDrawing(false);
     const canvas = canvasRef.current;
-    if (canvas) {
+    if (canvas && hasDrawnStrokeRef.current) {
       onSave(canvas.toDataURL('image/png'));
     }
   };
@@ -116,17 +129,40 @@ export const SignaturePad: React.FC<SignaturePadProps> = ({
         ctx.clearRect(0, 0, canvas.width, canvas.height);
       }
     }
+    hasDrawnStrokeRef.current = false;
+    strokePointsRef.current = 0;
     setHasSignature(false);
     onSave('');
   };
 
+  const isMissingError = showError && required && !hasSignature;
+
   return (
-    <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700/80 p-4 shadow-sm transition-colors">
+    <div
+      className={`bg-white dark:bg-slate-900 rounded-xl border p-4 shadow-sm transition-colors ${
+        isMissingError
+          ? 'border-rose-400 dark:border-rose-500 ring-2 ring-rose-500/20'
+          : 'border-slate-200 dark:border-slate-700/80'
+      }`}
+    >
       <div className="flex items-center justify-between mb-2.5">
         <div>
-          <span className="inline-block text-[11px] font-bold tracking-wide text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-500/15 border border-sky-200/70 dark:border-sky-500/30 px-2.5 py-0.5 rounded-full">
-            {label}
-          </span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="inline-block text-[11px] font-bold tracking-wide text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-500/15 border border-sky-200/70 dark:border-sky-500/30 px-2.5 py-0.5 rounded-full">
+              {label}
+            </span>
+            {required && !hasSignature && (
+              <span
+                className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                  isMissingError
+                    ? 'bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-500/40'
+                    : 'bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/30'
+                }`}
+              >
+                Obligatoria
+              </span>
+            )}
+          </div>
           <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 mt-1.5 uppercase">
             {funcionarioNombre ? funcionarioNombre.toLocaleUpperCase('es-CL') : "Seleccionar funcionario"}
           </p>
@@ -147,7 +183,13 @@ export const SignaturePad: React.FC<SignaturePadProps> = ({
       </div>
 
       {/* Lienzo de firma oficial: siempre fondo blanco puro con tinta oscura para nitidez en PDF de Acreditación */}
-      <div className="relative border-2 border-dashed border-slate-300 dark:border-slate-600 rounded-lg bg-white overflow-hidden h-32 shadow-inner">
+      <div
+        className={`relative border-2 border-dashed rounded-lg bg-white overflow-hidden h-32 shadow-inner ${
+          isMissingError
+            ? 'border-rose-400 dark:border-rose-500'
+            : 'border-slate-300 dark:border-slate-600'
+        }`}
+      >
         {isRemoteUrl && savedSignature ? (
           <img
             src={savedSignature}
@@ -168,20 +210,32 @@ export const SignaturePad: React.FC<SignaturePadProps> = ({
           />
         )}
         {!hasSignature && !disabled && (
-          <div className="absolute inset-0 flex items-center justify-center pointer-events-none text-slate-400 gap-2">
+          <div
+            className={`absolute inset-0 flex items-center justify-center pointer-events-none gap-2 ${
+              isMissingError ? 'text-rose-500' : 'text-slate-400'
+            }`}
+          >
             <PenLine className="w-4 h-4" />
-            <span className="text-xs font-medium">Dibujar firma digital con dedo o mouse</span>
+            <span className="text-xs font-medium">
+              {isMissingError
+                ? "Firma obligatoria: dibuje aquí con dedo o mouse"
+                : "Dibujar firma digital con dedo o mouse"}
+            </span>
           </div>
         )}
       </div>
 
-      <div className="mt-2 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+      <div className="mt-2 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 gap-2">
         <span>Hoja oficial blanca para PDF • Hospital de Villarrica</span>
-        {hasSignature && (
+        {hasSignature ? (
           <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-semibold">
             <Check className="w-3.5 h-3.5" /> Firma registrada
           </span>
-        )}
+        ) : isMissingError ? (
+          <span className="flex items-center gap-1 text-rose-600 dark:text-rose-400 font-semibold">
+            <AlertCircle className="w-3.5 h-3.5" /> Firma faltante
+          </span>
+        ) : null}
       </div>
     </div>
   );

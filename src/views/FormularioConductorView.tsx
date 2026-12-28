@@ -121,8 +121,11 @@ export const FormularioConductorView: React.FC<FormularioConductorViewProps> = (
   );
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [triedSubmit, setTriedSubmit] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const firmasCompletas = Boolean(firmaSaliente && firmaEntrante);
 
   useEffect(() => {
     loadData();
@@ -170,6 +173,7 @@ export const FormularioConductorView: React.FC<FormularioConductorViewProps> = (
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setTriedSubmit(true);
     setErrorMessage(null);
     setSuccessMessage(null);
 
@@ -183,8 +187,14 @@ export const FormularioConductorView: React.FC<FormularioConductorViewProps> = (
       return;
     }
 
-    if (!isEditMode && (!firmaSaliente || !firmaEntrante)) {
-      setErrorMessage("Es obligatorio que ambos conductores firmen en pantalla digital para validez de Acreditación.");
+    if (!firmaSaliente || !firmaEntrante) {
+      if (!firmaSaliente && !firmaEntrante) {
+        setErrorMessage("No se puede registrar el documento sin firmas: son obligatorias las firmas digitales del Conductor Saliente y del Conductor Entrante.");
+      } else if (!firmaSaliente) {
+        setErrorMessage("No se puede registrar el documento: falta la firma digital obligatoria del Conductor Saliente.");
+      } else {
+        setErrorMessage("No se puede registrar el documento: falta la firma digital obligatoria del Conductor Entrante.");
+      }
       return;
     }
 
@@ -252,6 +262,7 @@ export const FormularioConductorView: React.FC<FormularioConductorViewProps> = (
         };
 
         await updateTurnoParcial(turnoAEditar.id, updates);
+        setTriedSubmit(false);
         const msg = `Documento de Conductor (${folio}) actualizado correctamente.`;
         if (onSaved) {
           onSaved(msg);
@@ -407,6 +418,7 @@ export const FormularioConductorView: React.FC<FormularioConductorViewProps> = (
       };
 
       await saveTurno(nuevoTurno);
+      setTriedSubmit(false);
       setSuccessMessage(`Turno ${folio} (${turnoTipo}) registrado con éxito. Se guardó el check mecánico y las firmas digitales.`);
       window.scrollTo({ top: 0, behavior: 'smooth' });
 
@@ -964,6 +976,8 @@ export const FormularioConductorView: React.FC<FormularioConductorViewProps> = (
                 funcionarioRut={rutSaliente}
                 onSave={setFirmaSaliente}
                 savedSignature={firmaSaliente}
+                required
+                showError={triedSubmit && !firmaSaliente}
               />
             </div>
 
@@ -1031,10 +1045,27 @@ export const FormularioConductorView: React.FC<FormularioConductorViewProps> = (
                 funcionarioRut={rutEntrante}
                 onSave={setFirmaEntrante}
                 savedSignature={firmaEntrante}
+                required
+                showError={triedSubmit && !firmaEntrante}
               />
             </div>
           </div>
         </section>
+
+        {/* Aviso de firmas obligatorias / error inline junto al botón de guardado */}
+        {errorMessage ? (
+          <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-500/15 border border-rose-300 dark:border-rose-500/40 text-rose-700 dark:text-rose-200 flex items-center gap-2.5 text-xs font-semibold">
+            <AlertCircle className="w-4 h-4 flex-shrink-0 text-rose-600 dark:text-rose-400" />
+            <span>{errorMessage}</span>
+          </div>
+        ) : !firmasCompletas ? (
+          <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 text-amber-800 dark:text-amber-200 flex items-center gap-2.5 text-xs font-medium">
+            <AlertCircle className="w-4 h-4 flex-shrink-0 text-amber-600 dark:text-amber-400" />
+            <span>
+              Las firmas digitales del <strong>Conductor Saliente</strong> y del <strong>Conductor Entrante</strong> son obligatorias para registrar el documento.
+            </span>
+          </div>
+        ) : null}
 
         {/* Submit Bar */}
         <div className="flex items-center justify-between gap-3 pt-2 flex-wrap">
