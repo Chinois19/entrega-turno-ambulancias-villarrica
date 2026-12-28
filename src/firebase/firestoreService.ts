@@ -589,6 +589,22 @@ export async function addAccionNovedad(
 }
 
 /**
+ * Permanently delete a novedad and its acciones subcollection (exclusive to Admin profile
+ * for purging erroneous registrations).
+ */
+export async function deleteNovedad(novedadId: string): Promise<void> {
+  try {
+    const accionesSnap = await getDocs(collection(db, "novedades", novedadId, "acciones"));
+    for (const accDoc of accionesSnap.docs) {
+      await deleteDoc(accDoc.ref);
+    }
+  } catch (e) {
+    console.warn("Advertencia al limpiar subcolección acciones:", e);
+  }
+  await deleteDoc(doc(db, "novedades", novedadId));
+}
+
+/**
  * Real-time listener for the Novedades view.
  */
 export function subscribeNovedades(

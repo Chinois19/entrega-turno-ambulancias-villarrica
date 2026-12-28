@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { Novedad, EstadoNovedad } from '../types';
-import { subscribeNovedades, saveNovedad, addAccionNovedad } from '../firebase/firestoreService';
+import { subscribeNovedades, saveNovedad, addAccionNovedad, deleteNovedad } from '../firebase/firestoreService';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -10,17 +10,21 @@ import {
   Filter,
   MessageSquare,
   Check,
-  X
+  X,
+  Trash2
 } from 'lucide-react';
 
 export const GestionNovedadesView: React.FC = () => {
   const { currentUser } = useAuth();
+  const isAdmin = currentUser?.rol === 'admin';
   const [novedades, setNovedades] = useState<Novedad[]>([]);
   const [filtroEstado, setFiltroEstado] = useState<string>('todos');
   const [filtroCriticidad, setFiltroCriticidad] = useState<string>('todos');
   const [searchTerm, setSearchTerm] = useState('');
 
   const [novedadSeleccionada, setNovedadSeleccionada] = useState<Novedad | null>(null);
+  const [novedadEliminando, setNovedadEliminando] = useState<Novedad | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [nuevoEstado, setNuevoEstado] = useState<EstadoNovedad>('en_evaluacion');
   const [comentarioAccion, setComentarioAccion] = useState('');
   const [isUpdating, setIsUpdating] = useState(false);
@@ -77,6 +81,23 @@ export const GestionNovedadesView: React.FC = () => {
       setErrorMsg(err?.message || "Ocurrió un error al guardar la gestión. Verifique permisos o conexión.");
     } finally {
       setIsUpdating(false);
+    }
+  };
+
+  const handleConfirmDeleteNovedad = async () => {
+    if (!novedadEliminando || !isAdmin) return;
+    setIsDeleting(true);
+    try {
+      await deleteNovedad(novedadEliminando.id);
+      setSuccessToast(`Novedad "${novedadEliminando.itemAfectado}" (${novedadEliminando.patente}) eliminada permanentemente por Administración.`);
+      setNovedadEliminando(null);
+      setNovedadSeleccionada(null);
+      setTimeout(() => setSuccessToast(null), 5000);
+    } catch (err: any) {
+      console.error('Error al eliminar novedad:', err);
+      setErrorMsg(err?.message || 'No se pudo eliminar la novedad. Verifique permisos de administrador.');
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -258,15 +279,27 @@ export const GestionNovedadesView: React.FC = () => {
                 </div>
               </div>
 
-              <div className="flex-shrink-0">
+              <div className="flex-shrink-0 flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => handleOpenModal(nov)}
-                  className="w-full md:w-auto px-4 py-2 bg-sky-50 dark:bg-sky-500/15 hover:bg-sky-100 dark:hover:bg-sky-500/25 text-sky-700 dark:text-sky-300 font-bold rounded-xl text-xs border border-sky-200 dark:border-sky-500/30 transition-colors flex items-center justify-center gap-1.5"
+                  className="flex-1 md:flex-none px-4 py-2 bg-sky-50 dark:bg-sky-500/15 hover:bg-sky-100 dark:hover:bg-sky-500/25 text-sky-700 dark:text-sky-300 font-bold rounded-xl text-xs border border-sky-200 dark:border-sky-500/30 transition-colors flex items-center justify-center gap-1.5"
                 >
                   <MessageSquare className="w-3.5 h-3.5" />
                   <span>Gestionar Novedad</span>
                 </button>
+
+                {isAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => setNovedadEliminando(nov)}
+                    title="Eliminar novedad por error de registro (Exclusivo Administrador)"
+                    className="px-3 py-2 bg-rose-50 dark:bg-rose-500/15 hover:bg-rose-100 dark:hover:bg-rose-500/25 text-rose-700 dark:text-rose-300 font-bold rounded-xl text-xs border border-rose-200 dark:border-rose-500/30 transition-colors flex items-center justify-center gap-1.5"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Eliminar</span>
+                  </button>
+                )}
               </div>
             </div>
           ))
@@ -363,24 +396,100 @@ export const GestionNovedadesView: React.FC = () => {
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setNovedadSeleccionada(null)}
-                  className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={isUpdating}
-                  className="flex items-center gap-1.5 px-5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-md disabled:opacity-50"
-                >
-                  <Check className="w-4 h-4" />
-                  <span>{isUpdating ? "Guardando..." : "Guardar Gestión"}</span>
-                </button>
+              <div className="flex items-center justify-between gap-2 pt-2 flex-wrap">
+                {isAdmin ? (
+                  <button
+                    type="button"
+                    onClick={() => setNovedadEliminando(novedadSeleccionada)}
+                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-xs font-bold transition-colors"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                    <span>Eliminar Novedad</span>
+                  </button>
+                ) : (
+                  <span />
+                )}
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setNovedadSeleccionada(null)}
+                    className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isUpdating}
+                    className="flex items-center gap-1.5 px-5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-md disabled:opacity-50"
+                  >
+                    <Check className="w-4 h-4" />
+                    <span>{isUpdating ? "Guardando..." : "Guardar Gestión"}</span>
+                  </button>
+                </div>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal de Confirmación de Eliminación de Novedad (Exclusivo Administrador) */}
+      {novedadEliminando && isAdmin && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-700/80 space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="w-11 h-11 rounded-xl bg-rose-100 dark:bg-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center flex-shrink-0">
+                <Trash2 className="w-5 h-5" />
+              </div>
+              <div className="flex-1">
+                <span className="text-[11px] font-bold text-rose-600 dark:text-rose-400">
+                  Acción Exclusiva • Perfil Administrador
+                </span>
+                <h3 className="text-base font-extrabold text-slate-900 dark:text-white mt-0.5">
+                  ¿Eliminar esta Novedad?
+                </h3>
+              </div>
+              <button
+                type="button"
+                aria-label="Cerrar"
+                onClick={() => setNovedadEliminando(null)}
+                className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-xs text-rose-900 dark:text-rose-200 space-y-1">
+              <p className="font-bold">
+                {novedadEliminando.itemAfectado} — Móvil <span className="font-mono">{novedadEliminando.patente}</span>
+              </p>
+              <p className="text-[11px] opacity-90">
+                Folio: <span className="font-mono">{novedadEliminando.folioTurno || 'S/F'}</span> • Reportado por: {novedadEliminando.reportadoPor}
+              </p>
+              <p className="text-[11px] pt-1 opacity-90">
+                Esta acción eliminará permanentemente la novedad y su historial de gestiones para depurar registros ingresados por error.
+              </p>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={() => setNovedadEliminando(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={handleConfirmDeleteNovedad}
+                className="flex items-center gap-1.5 px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-md disabled:opacity-50"
+              >
+                <Trash2 className="w-4 h-4" />
+                <span>{isDeleting ? 'Eliminando...' : 'Sí, Eliminar Novedad'}</span>
+              </button>
+            </div>
           </div>
         </div>
       )}
