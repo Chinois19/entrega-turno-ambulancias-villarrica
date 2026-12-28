@@ -34,7 +34,9 @@ import {
   Sun,
   Moon,
   SlidersHorizontal,
-  Calendar
+  Calendar,
+  ChevronDown,
+  RotateCcw
 } from 'lucide-react';
 import jsPDF from 'jspdf';
 
@@ -438,6 +440,45 @@ export const DashboardGestionView: React.FC = () => {
     fechaDesde !== '' ||
     fechaHasta !== '';
 
+  const activeFilterCount =
+    (searchTerm.trim() !== '' ? 1 : 0) +
+    (filtroTurno !== 'todos' ? 1 : 0) +
+    (filtroEstado !== 'todos' ? 1 : 0) +
+    (fechaDesde !== '' || fechaHasta !== '' ? 1 : 0);
+
+  const activeDatePreset: 'hoy' | '7dias' | 'mes' | null = (() => {
+    if (!fechaDesde || !fechaHasta) return null;
+    const now = new Date();
+    const todayKey = toLocalDateKey(now);
+    if (fechaDesde === todayKey && fechaHasta === todayKey) return 'hoy';
+    const sevenStart = new Date(now);
+    sevenStart.setDate(sevenStart.getDate() - 6);
+    if (fechaDesde === toLocalDateKey(sevenStart) && fechaHasta === todayKey) return '7dias';
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    if (fechaDesde === toLocalDateKey(monthStart) && fechaHasta === todayKey) return 'mes';
+    return null;
+  })();
+
+  const formatDateChip = (dateKey: string) => {
+    const [y, m, d] = dateKey.split('-');
+    return y && m && d ? `${d}-${m}-${y}` : dateKey;
+  };
+
+  const estadoLabels: Record<string, string> = {
+    completo: 'Completos',
+    con_novedades: 'Con Novedades',
+    pendiente_tens: 'Pendientes TENS',
+    pendiente_conductor: 'Pendientes Conductor',
+  };
+
+  const resetAllFilters = () => {
+    setSearchTerm('');
+    setFiltroTurno('todos');
+    setFiltroEstado('todos');
+    setFechaDesde('');
+    setFechaHasta('');
+  };
+
   return (
     <div className="space-y-6">
       {/* Toast Flotante */}
@@ -531,270 +572,312 @@ export const DashboardGestionView: React.FC = () => {
       </div>
 
       {/* Panel de Filtros */}
-      <div className="clinical-card rounded-2xl p-5 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <SlidersHorizontal className="w-4 h-4 text-sky-600 dark:text-sky-400" />
-            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-              Panel de Filtros
-            </h3>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-            {hasActiveFilters && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchTerm('');
-                  setFiltroTurno('todos');
-                  setFiltroEstado('todos');
-                  setFechaDesde('');
-                  setFechaHasta('');
-                }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-              >
-                <X className="w-3.5 h-3.5" />
-                Limpiar filtros
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setFiltroTurno('todos')}
-              className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-all ${
-                filtroTurno === 'todos'
-                  ? 'bg-slate-900 dark:bg-sky-500 text-white dark:text-slate-950 border-slate-900 dark:border-sky-400 shadow-xs'
-                  : 'bg-sky-50 dark:bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-300 dark:border-sky-500/40 hover:bg-sky-100 dark:hover:bg-sky-500/25 shadow-xs'
-              }`}
-            >
-              <span>Todos los turnos</span>
-              <span className={`px-1.5 py-0.5 rounded-md text-[11px] font-mono tabular-nums ${
-                filtroTurno === 'todos'
-                  ? 'bg-white/20 dark:bg-slate-950/20 text-white dark:text-slate-950'
-                  : 'bg-sky-200/70 dark:bg-sky-500/25 text-sky-900 dark:text-sky-200'
-              }`}>
-                {turnosEnRangoFecha.length}
-              </span>
-            </button>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          {shiftStats.map((s) => {
-            const selected = filtroTurno === s.value;
-            const barColor =
-              s.accent === 'amber'
-                ? 'bg-amber-500'
-                : s.accent === 'sky'
-                ? 'bg-sky-500'
-                : 'bg-indigo-500';
-            const selectedBorder =
-              s.accent === 'amber'
-                ? 'border-amber-500 ring-2 ring-amber-500/20 bg-amber-50/70 dark:bg-amber-500/10'
-                : s.accent === 'sky'
-                ? 'border-sky-500 ring-2 ring-sky-500/20 bg-sky-50/70 dark:bg-sky-500/10'
-                : 'border-indigo-500 ring-2 ring-indigo-500/20 bg-indigo-50/70 dark:bg-indigo-500/10';
-
-            return (
-              <button
-                key={s.value}
-                type="button"
-                onClick={() => setFiltroTurno(selected ? 'todos' : s.value)}
-                className={`text-left p-4 rounded-xl border transition-all ${
-                  selected
-                    ? selectedBorder
-                    : 'border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 hover:bg-slate-100/70 dark:hover:bg-slate-800/80'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    {s.accent === 'amber' && <SunMedium className="w-4 h-4 text-amber-600 dark:text-amber-400" />}
-                    {s.accent === 'sky' && <Sun className="w-4 h-4 text-sky-600 dark:text-sky-400" />}
-                    {s.accent === 'indigo' && <Moon className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />}
-                    <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
-                      {s.shortLabel}
+      <section
+        aria-label="Panel de Filtros"
+        className="clinical-card rounded-2xl overflow-hidden"
+      >
+        {/* Zona 1: Cabecera y selector segmentado de turno y trazabilidad */}
+        <div className="p-5 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-sky-50 dark:bg-sky-500/15 border border-sky-200/70 dark:border-sky-500/25 flex items-center justify-center flex-shrink-0">
+                <SlidersHorizontal className="w-4 h-4 text-sky-600 dark:text-sky-400" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-tight">
+                    Panel de Filtros
+                  </h3>
+                  {activeFilterCount > 0 && (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-sky-100 dark:bg-sky-500/20 text-sky-700 dark:text-sky-300 tabular-nums">
+                      {activeFilterCount} {activeFilterCount === 1 ? 'activo' : 'activos'}
                     </span>
-                    <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
-                      {s.schedule}
-                    </span>
-                  </div>
-                  <span className="text-base font-extrabold text-slate-900 dark:text-white tabular-nums">
-                    {s.count}
-                  </span>
+                  )}
                 </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums mt-0.5">
+                  Mostrando <strong className="font-semibold text-slate-700 dark:text-slate-200">{filteredTurnos.length}</strong> de {turnos.length} entregas registradas
+                </p>
+              </div>
+            </div>
 
-                <div className="mt-2.5 h-1.5 w-full rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
-                  <div className={`h-full rounded-full ${barColor} transition-all duration-300`} style={{ width: `${s.pct}%` }} />
-                </div>
-
-                <div className="mt-2 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
-                  <span>{s.durationLabel} • {s.pct}% del total</span>
-                  <span className="font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
-                    {s.enHorarioCount}/{s.count} en horario
-                  </span>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Variables de búsqueda y filtrado identificables */}
-        <div className="pt-4 border-t border-slate-200/80 dark:border-slate-800 grid grid-cols-1 md:grid-cols-3 gap-3.5">
-          {/* Variable 1: Búsqueda por folio, patente o funcionario */}
-          <div className="space-y-1.5">
-            <label
-              htmlFor="filtro-busqueda"
-              className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-600 dark:text-slate-400"
-            >
-              <Search className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
-              Búsqueda (Folio, Patente o Nombre)
-            </label>
-            <div className="relative">
-              <input
-                id="filtro-busqueda"
-                type="text"
-                value={searchTerm}
-                onChange={e => setSearchTerm(e.target.value)}
-                placeholder="Buscar folio, patente, nombre..."
-                className="w-full px-3 py-2 pl-8 pr-8 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-xs focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500 transition-colors"
-              />
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              {searchTerm && (
+            <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+              {hasActiveFilters && (
                 <button
                   type="button"
-                  onClick={() => setSearchTerm('')}
-                  aria-label="Borrar búsqueda"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                  onClick={resetAllFilters}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  Restablecer
                 </button>
               )}
+              <button
+                type="button"
+                onClick={() => setFiltroTurno('todos')}
+                className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold border transition-all ${
+                  filtroTurno === 'todos'
+                    ? 'bg-slate-900 dark:bg-sky-500 text-white dark:text-slate-950 border-slate-900 dark:border-sky-400'
+                    : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:border-sky-400 dark:hover:border-sky-500/50 hover:text-sky-700 dark:hover:text-sky-300'
+                }`}
+              >
+                <span>Todos los turnos</span>
+                <span
+                  className={`px-1.5 py-0.5 rounded-full text-[11px] font-mono tabular-nums leading-none ${
+                    filtroTurno === 'todos'
+                      ? 'bg-white/20 dark:bg-slate-950/20 text-white dark:text-slate-950'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  {turnosEnRangoFecha.length}
+                </span>
+              </button>
             </div>
           </div>
 
-          {/* Variable 2: Tipo de Turno */}
-          <div className="space-y-1.5">
-            <label
-              htmlFor="filtro-tipo-turno"
-              className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-600 dark:text-slate-400"
-            >
-              <Clock className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
-              Tipo de Turno
-            </label>
-            <select
-              id="filtro-tipo-turno"
-              value={filtroTurno}
-              onChange={e => setFiltroTurno(e.target.value)}
-              aria-label="Filtrar por tipo de turno"
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500 transition-colors"
-            >
-              <option value="todos">Todos los Turnos</option>
-              <option value="Diurno (08:00 - 17:00)">Diurno (08:00 - 17:00)</option>
-              <option value="Día (08:00 - 20:00)">Día (08:00 - 20:00)</option>
-              <option value="Noche (20:00 - 08:00)">Noche (20:00 - 08:00)</option>
-            </select>
-          </div>
+          {/* Selector segmentado de Tipo de Turno (sin tarjetas anidadas) */}
+          <div
+            role="group"
+            aria-label="Filtrar por tipo de turno"
+            className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-slate-200/80 dark:divide-slate-800 overflow-hidden"
+          >
+            {shiftStats.map((s) => {
+              const selected = filtroTurno === s.value;
+              const barColor =
+                s.accent === 'amber'
+                  ? 'bg-amber-500'
+                  : s.accent === 'sky'
+                  ? 'bg-sky-500'
+                  : 'bg-indigo-500';
+              const activeSurface =
+                s.accent === 'amber'
+                  ? 'bg-amber-50/90 dark:bg-amber-500/12 shadow-[inset_0_-2px_0_0_#f59e0b]'
+                  : s.accent === 'sky'
+                  ? 'bg-sky-50/90 dark:bg-sky-500/12 shadow-[inset_0_-2px_0_0_#0ea5e9]'
+                  : 'bg-indigo-50/90 dark:bg-indigo-500/12 shadow-[inset_0_-2px_0_0_#6366f1]';
 
-          {/* Variable 3: Estado de Entrega */}
-          <div className="space-y-1.5">
-            <label
-              htmlFor="filtro-estado"
-              className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-600 dark:text-slate-400"
-            >
-              <CheckCircle className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
-              Estado de Entrega
-            </label>
-            <select
-              id="filtro-estado"
-              value={filtroEstado}
-              onChange={e => setFiltroEstado(e.target.value)}
-              aria-label="Filtrar por estado"
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500 transition-colors"
-            >
-              <option value="todos">Todos los Estados</option>
-              <option value="completo">Completos</option>
-              <option value="con_novedades">Con Novedades</option>
-              <option value="pendiente_tens">Pendientes TENS</option>
-              <option value="pendiente_conductor">Pendientes Conductor</option>
-            </select>
+              return (
+                <button
+                  key={s.value}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => setFiltroTurno(selected ? 'todos' : s.value)}
+                  className={`text-left px-4 py-3.5 transition-colors duration-150 focus-visible:z-10 ${
+                    selected
+                      ? activeSurface
+                      : 'hover:bg-white/90 dark:hover:bg-slate-800/50'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      {s.accent === 'amber' && <SunMedium className="w-4 h-4 text-amber-600 dark:text-amber-400 flex-shrink-0" />}
+                      {s.accent === 'sky' && <Sun className="w-4 h-4 text-sky-600 dark:text-sky-400 flex-shrink-0" />}
+                      {s.accent === 'indigo' && <Moon className="w-4 h-4 text-indigo-600 dark:text-indigo-400 flex-shrink-0" />}
+                      <span className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
+                        {s.shortLabel}
+                      </span>
+                      <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">
+                        {s.schedule}
+                      </span>
+                    </div>
+                    <span className="text-base font-extrabold text-slate-900 dark:text-white tabular-nums">
+                      {s.count}
+                    </span>
+                  </div>
+
+                  <div className="mt-2.5 h-1 w-full rounded-full bg-slate-200/90 dark:bg-slate-800 overflow-hidden">
+                    <div
+                      className={`h-full rounded-full ${barColor} transition-all duration-200`}
+                      style={{ width: `${s.pct}%` }}
+                    />
+                  </div>
+
+                  <div className="mt-2 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                    <span>{s.durationLabel} · {s.pct}%</span>
+                    <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                      {s.enHorarioCount}/{s.count} en horario
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        {/* Rango de Fechas de Turno y Trazabilidad (Desde / Hasta) */}
-        <div className="pt-3.5 border-t border-slate-200/60 dark:border-slate-800/80 grid grid-cols-1 md:grid-cols-3 gap-3.5 items-end">
-          {/* Fecha Desde */}
-          <div className="space-y-1.5">
-            <label
-              htmlFor="filtro-fecha-desde"
-              className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-600 dark:text-slate-400"
-            >
-              <Calendar className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
-              Fecha Turno / Trazabilidad (Desde)
-            </label>
-            <input
-              id="filtro-fecha-desde"
-              type="date"
-              value={fechaDesde}
-              max={fechaHasta || undefined}
-              onChange={e => {
-                const val = e.target.value;
-                setFechaDesde(val);
-                if (val && fechaHasta && val > fechaHasta) setFechaHasta(val);
-              }}
-              aria-label="Fecha de turno desde"
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-xs font-semibold tabular-nums dark:[color-scheme:dark] focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500 transition-colors"
-            />
+        {/* Zona 2: Bandeja neutra unificada de búsqueda, estado y rango de fechas */}
+        <div className="bg-slate-50/85 dark:bg-slate-950/45 border-t border-slate-200/80 dark:border-slate-800 px-5 py-4 space-y-3.5">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-3.5 items-end">
+            {/* Búsqueda */}
+            <div className="lg:col-span-4 space-y-1.5">
+              <label
+                htmlFor="filtro-busqueda"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+              >
+                Buscar registro
+              </label>
+              <div className="relative">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  id="filtro-busqueda"
+                  type="text"
+                  value={searchTerm}
+                  onChange={e => setSearchTerm(e.target.value)}
+                  placeholder="Folio, patente o funcionario..."
+                  className="w-full h-10 pl-9 pr-8 rounded-xl border border-slate-300/90 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-colors"
+                />
+                {searchTerm && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchTerm('')}
+                    aria-label="Borrar búsqueda"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Estado de entrega */}
+            <div className="lg:col-span-3 space-y-1.5">
+              <label
+                htmlFor="filtro-estado"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+              >
+                Estado de entrega
+              </label>
+              <div className="relative">
+                <select
+                  id="filtro-estado"
+                  value={filtroEstado}
+                  onChange={e => setFiltroEstado(e.target.value)}
+                  aria-label="Filtrar por estado de entrega"
+                  className="w-full h-10 appearance-none pl-3.5 pr-9 rounded-xl border border-slate-300/90 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-colors"
+                >
+                  <option value="todos">Todos los estados</option>
+                  <option value="completo">Completos</option>
+                  <option value="con_novedades">Con Novedades</option>
+                  <option value="pendiente_tens">Pendientes TENS</option>
+                  <option value="pendiente_conductor">Pendientes Conductor</option>
+                </select>
+                <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
+            </div>
+
+            {/* Rango unificado Desde / Hasta + presets de período */}
+            <div className="md:col-span-2 lg:col-span-5 space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Fecha de turno y trazabilidad
+                </span>
+                <div
+                  role="group"
+                  aria-label="Accesos rápidos de período"
+                  className="inline-flex items-center p-0.5 rounded-lg bg-slate-200/75 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/70"
+                >
+                  {(
+                    [
+                      { id: 'hoy', label: 'Hoy' },
+                      { id: '7dias', label: '7 días' },
+                      { id: 'mes', label: 'Mes' },
+                    ] as const
+                  ).map((preset) => {
+                    const isActive = activeDatePreset === preset.id;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => applyQuickDateRange(preset.id)}
+                        className={`px-2 py-0.5 rounded-md text-[11px] font-semibold transition-all ${
+                          isActive
+                            ? 'bg-white dark:bg-sky-500 text-slate-900 dark:text-slate-950 shadow-xs'
+                            : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                        }`}
+                      >
+                        {preset.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row sm:items-center rounded-xl border border-slate-300/90 dark:border-slate-700 bg-white dark:bg-slate-900 focus-within:border-sky-500 focus-within:ring-2 focus-within:ring-sky-500/20 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 dark:divide-slate-800 transition-colors overflow-hidden">
+                <label
+                  htmlFor="filtro-fecha-desde"
+                  className="flex items-center gap-2 px-3 h-10 flex-1 min-w-0 cursor-pointer"
+                >
+                  <Calendar className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
+                  <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500 select-none">
+                    Desde
+                  </span>
+                  <input
+                    id="filtro-fecha-desde"
+                    type="date"
+                    value={fechaDesde}
+                    max={fechaHasta || undefined}
+                    onChange={e => {
+                      const val = e.target.value;
+                      setFechaDesde(val);
+                      if (val && fechaHasta && val > fechaHasta) setFechaHasta(val);
+                    }}
+                    aria-label="Fecha de turno desde"
+                    className="w-full min-w-0 bg-transparent text-slate-900 dark:text-slate-100 text-xs font-semibold tabular-nums outline-none dark:[color-scheme:dark]"
+                  />
+                </label>
+
+                <label
+                  htmlFor="filtro-fecha-hasta"
+                  className="flex items-center gap-2 px-3 h-10 flex-1 min-w-0 cursor-pointer"
+                >
+                  <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500 select-none">
+                    Hasta
+                  </span>
+                  <input
+                    id="filtro-fecha-hasta"
+                    type="date"
+                    value={fechaHasta}
+                    min={fechaDesde || undefined}
+                    onChange={e => {
+                      const val = e.target.value;
+                      setFechaHasta(val);
+                      if (val && fechaDesde && val < fechaDesde) setFechaDesde(val);
+                    }}
+                    aria-label="Fecha de turno hasta"
+                    className="w-full min-w-0 bg-transparent text-slate-900 dark:text-slate-100 text-xs font-semibold tabular-nums outline-none dark:[color-scheme:dark]"
+                  />
+                </label>
+              </div>
+            </div>
           </div>
 
-          {/* Fecha Hasta */}
-          <div className="space-y-1.5">
-            <label
-              htmlFor="filtro-fecha-hasta"
-              className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-600 dark:text-slate-400"
-            >
-              <Calendar className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
-              Fecha Turno / Trazabilidad (Hasta)
-            </label>
-            <input
-              id="filtro-fecha-hasta"
-              type="date"
-              value={fechaHasta}
-              min={fechaDesde || undefined}
-              onChange={e => {
-                const val = e.target.value;
-                setFechaHasta(val);
-                if (val && fechaDesde && val < fechaDesde) setFechaDesde(val);
-              }}
-              aria-label="Fecha de turno hasta"
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-xs font-semibold tabular-nums dark:[color-scheme:dark] focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500 transition-colors"
-            />
-          </div>
+          {/* Chips de filtros activos (removibles en 1 clic) */}
+          {hasActiveFilters && (
+            <div className="pt-2.5 border-t border-slate-200/70 dark:border-slate-800/80 flex flex-wrap items-center gap-2">
+              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                Filtros activos:
+              </span>
 
-          {/* Accesos rápidos de período */}
-          <div className="space-y-1.5">
-            <span className="block text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-              Accesos Rápidos de Período
-            </span>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => applyQuickDateRange('hoy')}
-                className="px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-sky-50 dark:hover:bg-sky-500/15 hover:border-sky-400 dark:hover:border-sky-500/50 text-xs font-semibold transition-colors"
-              >
-                Hoy
-              </button>
-              <button
-                type="button"
-                onClick={() => applyQuickDateRange('7dias')}
-                className="px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-sky-50 dark:hover:bg-sky-500/15 hover:border-sky-400 dark:hover:border-sky-500/50 text-xs font-semibold transition-colors"
-              >
-                Últimos 7 días
-              </button>
-              <button
-                type="button"
-                onClick={() => applyQuickDateRange('mes')}
-                className="px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-sky-50 dark:hover:bg-sky-500/15 hover:border-sky-400 dark:hover:border-sky-500/50 text-xs font-semibold transition-colors"
-              >
-                Este mes
-              </button>
+              {filtroTurno !== 'todos' && (
+                <button
+                  type="button"
+                  onClick={() => setFiltroTurno('todos')}
+                  className="inline-flex items-center gap-1.5 pl-2.5 pr-2 py-1 rounded-full text-[11px] font-semibold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-rose-300 dark:hover:border-rose-500/50 transition-colors"
+                >
+                  <span>Turno: {getShiftMetadata(filtroTurno as any).shortLabel}</span>
+                  <X className="w-3 h-3 text-slate-400" />
+                </button>
+              )}
+
+              {filtroEstado !== 'todos' && (
+                <button
+                  type="button"
+                  onClick={() => setFiltroEstado('todos')}
+                  className="inline-flex items-center gap-1.5 pl-2.5 pr-2 py-1 rounded-full text-[11px] font-semibold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-rose-300 dark:hover:border-rose-500/50 transition-colors"
+                >
+                  <span>Estado: {estadoLabels[filtroEstado] || filtroEstado}</span>
+                  <X className="w-3 h-3 text-slate-400" />
+                </button>
+              )}
+
               {(fechaDesde || fechaHasta) && (
                 <button
                   type="button"
@@ -802,16 +885,29 @@ export const DashboardGestionView: React.FC = () => {
                     setFechaDesde('');
                     setFechaHasta('');
                   }}
-                  title="Quitar rango de fechas"
-                  className="px-2 py-2 rounded-xl border border-rose-200 dark:border-rose-500/30 bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-500/20 text-xs font-semibold transition-colors"
+                  className="inline-flex items-center gap-1.5 pl-2.5 pr-2 py-1 rounded-full text-[11px] font-semibold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-rose-300 dark:hover:border-rose-500/50 transition-colors tabular-nums"
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <span>
+                    Período: {fechaDesde ? formatDateChip(fechaDesde) : 'Inicio'} → {fechaHasta ? formatDateChip(fechaHasta) : 'Hoy'}
+                  </span>
+                  <X className="w-3 h-3 text-slate-400" />
+                </button>
+              )}
+
+              {searchTerm.trim() !== '' && (
+                <button
+                  type="button"
+                  onClick={() => setSearchTerm('')}
+                  className="inline-flex items-center gap-1.5 pl-2.5 pr-2 py-1 rounded-full text-[11px] font-semibold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-rose-300 dark:hover:border-rose-500/50 transition-colors"
+                >
+                  <span>Búsqueda: “{searchTerm.trim()}”</span>
+                  <X className="w-3 h-3 text-slate-400" />
                 </button>
               )}
             </div>
-          </div>
+          )}
         </div>
-      </div>
+      </section>
 
       {/* Historial General de Turnos y Exportación */}
       <div className="clinical-card rounded-2xl p-6 space-y-4">
