@@ -33,7 +33,8 @@ import {
   SunMedium,
   Sun,
   Moon,
-  SlidersHorizontal
+  SlidersHorizontal,
+  Calendar
 } from 'lucide-react';
 import jsPDF from 'jspdf';
 
@@ -45,6 +46,8 @@ export const DashboardGestionView: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [filtroEstado, setFiltroEstado] = useState<string>('todos');
   const [filtroTurno, setFiltroTurno] = useState<string>('todos');
+  const [fechaDesde, setFechaDesde] = useState<string>('');
+  const [fechaHasta, setFechaHasta] = useState<string>('');
   const [online, setOnline] = useState(navigator.onLine);
 
   const canManageTurnos = hasRole(['transporte', 'admin']);
@@ -134,17 +137,55 @@ export const DashboardGestionView: React.FC = () => {
     };
   }, []);
 
+  const toLocalDateKey = (isoOrDate: string | Date): string => {
+    const d = typeof isoOrDate === 'string' ? new Date(isoOrDate) : isoOrDate;
+    if (Number.isNaN(d.getTime())) return '';
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  };
+
+  const applyQuickDateRange = (preset: 'hoy' | '7dias' | 'mes') => {
+    const now = new Date();
+    const todayKey = toLocalDateKey(now);
+    if (preset === 'hoy') {
+      setFechaDesde(todayKey);
+      setFechaHasta(todayKey);
+      return;
+    }
+    if (preset === '7dias') {
+      const start = new Date(now);
+      start.setDate(start.getDate() - 6);
+      setFechaDesde(toLocalDateKey(start));
+      setFechaHasta(todayKey);
+      return;
+    }
+    const firstOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    setFechaDesde(toLocalDateKey(firstOfMonth));
+    setFechaHasta(todayKey);
+  };
+
+  const turnosEnRangoFecha = turnos.filter((t) => {
+    if (!fechaDesde && !fechaHasta) return true;
+    const key = toLocalDateKey(t.fecha);
+    if (!key) return false;
+    if (fechaDesde && key < fechaDesde) return false;
+    if (fechaHasta && key > fechaHasta) return false;
+    return true;
+  });
+
   const turnosPendientes = turnos.filter(t => t.estado === 'pendiente_tens' || t.estado === 'pendiente_conductor');
 
-  // Shift breakdown stats for traceability strip
-  const totalTurnos = turnos.length || 1;
+  // Shift breakdown stats for traceability strip (reflects selected date range)
+  const totalTurnosEnRango = turnosEnRangoFecha.length || 1;
   const shiftStats = SHIFT_OPTIONS.map((opt) => {
-    const matching = turnos.filter((t) => t.turnoTipo === opt.value);
+    const matching = turnosEnRangoFecha.filter((t) => t.turnoTipo === opt.value);
     const enHorarioCount = matching.filter((t) => evaluarTrazabilidadHoraria(t.fecha, t.turnoTipo).enHorario).length;
     return {
       ...opt,
       count: matching.length,
-      pct: Math.round((matching.length / totalTurnos) * 100),
+      pct: turnosEnRangoFecha.length === 0 ? 0 : Math.round((matching.length / totalTurnosEnRango) * 100),
       enHorarioCount,
     };
   });
@@ -375,7 +416,7 @@ export const DashboardGestionView: React.FC = () => {
     }
   };
 
-  const filteredTurnos = turnos.filter(t => {
+  const filteredTurnos = turnosEnRangoFecha.filter(t => {
     if (filtroEstado !== 'todos' && t.estado !== filtroEstado) return false;
     if (filtroTurno !== 'todos' && t.turnoTipo !== filtroTurno) return false;
     if (searchTerm) {
@@ -389,6 +430,13 @@ export const DashboardGestionView: React.FC = () => {
     }
     return true;
   });
+
+  const hasActiveFilters =
+    searchTerm.trim() !== '' ||
+    filtroTurno !== 'todos' ||
+    filtroEstado !== 'todos' ||
+    fechaDesde !== '' ||
+    fechaHasta !== '';
 
   return (
     <div className="space-y-6">
@@ -492,13 +540,15 @@ export const DashboardGestionView: React.FC = () => {
             </h3>
           </div>
           <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-            {(searchTerm.trim() !== '' || filtroTurno !== 'todos' || filtroEstado !== 'todos') && (
+            {hasActiveFilters && (
               <button
                 type="button"
                 onClick={() => {
                   setSearchTerm('');
                   setFiltroTurno('todos');
                   setFiltroEstado('todos');
+                  setFechaDesde('');
+                  setFechaHasta('');
                 }}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
               >
@@ -521,7 +571,7 @@ export const DashboardGestionView: React.FC = () => {
                   ? 'bg-white/20 dark:bg-slate-950/20 text-white dark:text-slate-950'
                   : 'bg-sky-200/70 dark:bg-sky-500/25 text-sky-900 dark:text-sky-200'
               }`}>
-                {turnos.length}
+                {turnosEnRangoFecha.length}
               </span>
             </button>
           </div>
@@ -665,6 +715,100 @@ export const DashboardGestionView: React.FC = () => {
               <option value="pendiente_tens">Pendientes TENS</option>
               <option value="pendiente_conductor">Pendientes Conductor</option>
             </select>
+          </div>
+        </div>
+
+        {/* Rango de Fechas de Turno y Trazabilidad (Desde / Hasta) */}
+        <div className="pt-3.5 border-t border-slate-200/60 dark:border-slate-800/80 grid grid-cols-1 md:grid-cols-3 gap-3.5 items-end">
+          {/* Fecha Desde */}
+          <div className="space-y-1.5">
+            <label
+              htmlFor="filtro-fecha-desde"
+              className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-600 dark:text-slate-400"
+            >
+              <Calendar className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+              Fecha Turno / Trazabilidad (Desde)
+            </label>
+            <input
+              id="filtro-fecha-desde"
+              type="date"
+              value={fechaDesde}
+              max={fechaHasta || undefined}
+              onChange={e => {
+                const val = e.target.value;
+                setFechaDesde(val);
+                if (val && fechaHasta && val > fechaHasta) setFechaHasta(val);
+              }}
+              aria-label="Fecha de turno desde"
+              className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-xs font-semibold tabular-nums dark:[color-scheme:dark] focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500 transition-colors"
+            />
+          </div>
+
+          {/* Fecha Hasta */}
+          <div className="space-y-1.5">
+            <label
+              htmlFor="filtro-fecha-hasta"
+              className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-600 dark:text-slate-400"
+            >
+              <Calendar className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+              Fecha Turno / Trazabilidad (Hasta)
+            </label>
+            <input
+              id="filtro-fecha-hasta"
+              type="date"
+              value={fechaHasta}
+              min={fechaDesde || undefined}
+              onChange={e => {
+                const val = e.target.value;
+                setFechaHasta(val);
+                if (val && fechaDesde && val < fechaDesde) setFechaDesde(val);
+              }}
+              aria-label="Fecha de turno hasta"
+              className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-xs font-semibold tabular-nums dark:[color-scheme:dark] focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500 transition-colors"
+            />
+          </div>
+
+          {/* Accesos rápidos de período */}
+          <div className="space-y-1.5">
+            <span className="block text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              Accesos Rápidos de Período
+            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => applyQuickDateRange('hoy')}
+                className="px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-sky-50 dark:hover:bg-sky-500/15 hover:border-sky-400 dark:hover:border-sky-500/50 text-xs font-semibold transition-colors"
+              >
+                Hoy
+              </button>
+              <button
+                type="button"
+                onClick={() => applyQuickDateRange('7dias')}
+                className="px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-sky-50 dark:hover:bg-sky-500/15 hover:border-sky-400 dark:hover:border-sky-500/50 text-xs font-semibold transition-colors"
+              >
+                Últimos 7 días
+              </button>
+              <button
+                type="button"
+                onClick={() => applyQuickDateRange('mes')}
+                className="px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-sky-50 dark:hover:bg-sky-500/15 hover:border-sky-400 dark:hover:border-sky-500/50 text-xs font-semibold transition-colors"
+              >
+                Este mes
+              </button>
+              {(fechaDesde || fechaHasta) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFechaDesde('');
+                    setFechaHasta('');
+                  }}
+                  title="Quitar rango de fechas"
+                  className="px-2 py-2 rounded-xl border border-rose-200 dark:border-rose-500/30 bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-500/20 text-xs font-semibold transition-colors"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </div>
