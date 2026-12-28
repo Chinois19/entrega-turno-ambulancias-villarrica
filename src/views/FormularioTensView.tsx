@@ -4,6 +4,8 @@ import { Ambulancia, ChecklistTens, TurnoEntrega, Novedad, TipoTurno } from '../
 import {
   getAmbulancias,
   getTurnos,
+  findMatchingOpenTurno,
+  getLocalDateKey,
   saveTurno,
   updateTurnoParcial,
   saveNovedad,
@@ -26,6 +28,7 @@ import {
   Clock,
   Calendar,
   Trash2,
+  Link2,
 } from 'lucide-react';
 
 export interface FormularioTensViewProps {
@@ -174,10 +177,32 @@ export const FormularioTensView: React.FC<FormularioTensViewProps> = ({
     try {
       const now = new Date().toISOString();
       const fechaIso = localDateTimeInputToIso(fechaEntrega);
+
+      // Si no se seleccionó manualmente un turno pendiente, buscar coincidencia automática
+      // por misma patente + mismo día calendario + mismo tipo de turno.
+      let turnoExistente: TurnoEntrega | null =
+        !turnoAEditar && turnoSeleccionadoId !== 'nuevo'
+          ? turnosAbiertos.find(t => t.id === turnoSeleccionadoId) || null
+          : null;
+      let autoLinked = false;
+
+      if (!turnoAEditar && !turnoExistente) {
+        const match = await findMatchingOpenTurno({
+          patente: selectedPatente,
+          fechaIso,
+          turnoTipo,
+          roleToFill: 'tens',
+        });
+        if (match) {
+          turnoExistente = match;
+          autoLinked = true;
+        }
+      }
+
       const folio = turnoAEditar
         ? turnoAEditar.codigoFolio
-        : turnoSeleccionadoId !== 'nuevo'
-        ? turnoSeleccionadoId
+        : turnoExistente
+        ? turnoExistente.codigoFolio
         : `ENT-TENS-${Date.now().toString().slice(-8)}`;
 
       // Upload only newly drawn base64 signatures; preserve existing remote URLs untouched
@@ -313,7 +338,6 @@ export const FormularioTensView: React.FC<FormularioTensViewProps> = ({
       }
 
       let turnoAGuardar: TurnoEntrega;
-      const turnoExistente = turnosAbiertos.find(t => t.id === turnoSeleccionadoId);
 
       if (turnoExistente) {
         turnoAGuardar = {
@@ -376,7 +400,20 @@ export const FormularioTensView: React.FC<FormularioTensViewProps> = ({
 
       await saveTurno(turnoAGuardar);
       setTriedSubmit(false);
-      setSuccessMessage(`Checklist de Cabina Sanitaria ${folio} (${turnoTipo}) guardado exitosamente. Se integró a la acreditación de Calidad.`);
+      if (autoLinked && turnoExistente) {
+        const conductorNombre = formatProperName(turnoExistente.conductorSaliente?.nombre) || 'CONDUCTOR';
+        setSuccessMessage(
+          `Vinculación automática completada: su entrega de TENS se unió con el registro de Conductor de ${conductorNombre} (${selectedPatente} • ${turnoTipo}) como turno completo.`
+        );
+      } else if (turnoExistente) {
+        setSuccessMessage(
+          `Entrega de TENS vinculada al turno de ${selectedPatente} (${turnoTipo}). Registro completado para acreditación.`
+        );
+      } else {
+        setSuccessMessage(
+          `Checklist de Cabina Sanitaria ${folio} (${turnoTipo}) guardado exitosamente. Se integró a la acreditación de Calidad.`
+        );
+      }
       window.scrollTo({ top: 0, behavior: 'smooth' });
 
       setFirmaSaliente('');
@@ -414,6 +451,16 @@ export const FormularioTensView: React.FC<FormularioTensViewProps> = ({
     const fechaTxt = new Date(t.fecha).toLocaleDateString('es-CL');
     return `${vehiculoDesc} • ${nombreResponsable} • ${fechaTxt} • ${t.turnoTipo}`;
   };
+
+  const autoMatchPreview =
+    !isEditMode && turnoSeleccionadoId === 'nuevo' && selectedPatente && fechaEntrega
+      ? turnosAbiertos.find(
+          (t) =>
+            t.patente.trim().toUpperCase() === selectedPatente.trim().toUpperCase() &&
+            t.turnoTipo === turnoTipo &&
+            getLocalDateKey(t.fecha) === getLocalDateKey(localDateTimeInputToIso(fechaEntrega))
+        ) || null
+      : null;
 
   return (
     <div className={isEditMode ? "space-y-5" : "max-w-5xl mx-auto space-y-6 pb-12"}>
@@ -579,6 +626,15 @@ export const FormularioTensView: React.FC<FormularioTensViewProps> = ({
                   </option>
                 ))}
               </select>
+              {autoMatchPreview && (
+                <div className="mt-2 flex items-start gap-2 px-3 py-2 rounded-xl bg-teal-50 dark:bg-teal-500/10 border border-teal-200 dark:border-teal-500/30 text-teal-800 dark:text-teal-200 text-xs">
+                  <Link2 className="w-4 h-4 text-teal-600 dark:text-teal-400 flex-shrink-0 mt-0.5" />
+                  <span>
+                    <strong>Vinculación automática lista:</strong> al guardar se unirá con el registro de Conductor de{' '}
+                    <strong>{formatProperName(autoMatchPreview.conductorSaliente?.nombre) || 'CONDUCTOR'}</strong> (mismo móvil, día y turno) como registro completo.
+                  </span>
+                </div>
+              )}
             </div>
           )}
 

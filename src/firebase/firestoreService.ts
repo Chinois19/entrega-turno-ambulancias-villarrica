@@ -22,7 +22,7 @@ import {
   getDownloadURL,
 } from "firebase/storage";
 import { db, storage } from "./config";
-import { AppUser, Ambulancia, TurnoEntrega, Novedad } from "../types";
+import { AppUser, Ambulancia, TurnoEntrega, Novedad, TipoTurno } from "../types";
 import { AMBULANCIAS_INICIALES } from "../data/seedData";
 import { formatProperName } from "../utils/authUtils";
 
@@ -346,12 +346,152 @@ export function subscribeAmbulancias(
 // ──────────────────────────────────────────────────────────────────────────────
 
 /**
+ * Local calendar date key (YYYY-MM-DD) matching the browser's local timezone (Chile).
+ */
+export function getLocalDateKey(isoOrDate: string | Date): string {
+  const d = typeof isoOrDate === "string" ? new Date(isoOrDate) : isoOrDate;
+  if (Number.isNaN(d.getTime())) return "";
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+/**
  * One-time fetch (for forms that need to look up existing open turnos).
  */
 export async function getTurnos(): Promise<TurnoEntrega[]> {
   const q = query(collection(db, "entregas_turno"), orderBy("fecha", "desc"));
   const snap = await getDocs(q);
   return snap.docs.map((d) => d.data() as TurnoEntrega);
+}
+
+/**
+ * Automatically locate an open turno waiting for the given counterpart role
+ * matching exact vehicle plate + local calendar day + shift type.
+ */
+export async function findMatchingOpenTurno(params: {
+  patente: string;
+  fechaIso: string;
+  turnoTipo: TipoTurno;
+  roleToFill: "conductor" | "tens";
+}): Promise<TurnoEntrega | null> {
+  const targetPlate = params.patente.trim().toUpperCase();
+  const targetDay = getLocalDateKey(params.fechaIso);
+  if (!targetPlate || !targetDay) return null;
+
+  const allTurnos = await getTurnos();
+  const match = allTurnos.find((t) => {
+    if (t.patente.trim().toUpperCase() !== targetPlate) return false;
+    if (t.turnoTipo !== params.turnoTipo) return false;
+    if (getLocalDateKey(t.fecha) !== targetDay) return false;
+    if (params.roleToFill === "tens") {
+      return !t.tensSaliente && Boolean(t.conductorSaliente);
+    }
+    return !t.conductorSaliente && Boolean(t.tensSaliente);
+  });
+
+  return match || null;
+}
+
+export interface TurnoConsolidationPair {
+  conductorTurno: TurnoEntrega;
+  tensTurno: TurnoEntrega;
+  patente: string;
+  fechaKey: string;
+  turnoTipo: TipoTurno;
+}
+
+/**
+ * Detect historical split pairs (one Conductor-only + one TENS-only)
+ * sharing the exact same vehicle, local calendar day, and shift type.
+ */
+export function findConsolidatableTurnoPairs(turnos: TurnoEntrega[]): TurnoConsolidationPair[] {
+  const conductorOnly = turnos.filter((t) => Boolean(t.conductorSaliente) && !t.tensSaliente);
+  const tensOnly = turnos.filter((t) => Boolean(t.tensSaliente) && !t.conductorSaliente);
+
+  const usedTensIds = new Set<string>();
+  const pairs: TurnoConsolidationPair[] = [];
+
+  for (const cond of conductorOnly) {
+    const condPlate = cond.patente.trim().toUpperCase();
+    const condDay = getLocalDateKey(cond.fecha);
+    if (!condPlate || !condDay) continue;
+
+    // Pick closest-in-time matching TENS-only record for the same plate, day, and shift
+    const condMs = new Date(cond.fecha).getTime();
+    let bestMatch: TurnoEntrega | null = null;
+    let bestDiff = Number.POSITIVE_INFINITY;
+
+    for (const tens of tensOnly) {
+      if (usedTensIds.has(tens.id)) continue;
+      if (tens.patente.trim().toUpperCase() !== condPlate) continue;
+      if (tens.turnoTipo !== cond.turnoTipo) continue;
+      if (getLocalDateKey(tens.fecha) !== condDay) continue;
+
+      const diff = Math.abs(new Date(tens.fecha).getTime() - condMs);
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        bestMatch = tens;
+      }
+    }
+
+    if (bestMatch) {
+      usedTensIds.add(bestMatch.id);
+      pairs.push({
+        conductorTurno: cond,
+        tensTurno: bestMatch,
+        patente: cond.patente,
+        fechaKey: condDay,
+        turnoTipo: cond.turnoTipo,
+      });
+    }
+  }
+
+  return pairs;
+}
+
+/**
+ * Merge a split pair (Conductor-only + TENS-only) into a single complete record,
+ * re-pointing any TENS novedades to the unified folio before removing the duplicate doc.
+ */
+export async function consolidarParTurnos(
+  conductorTurno: TurnoEntrega,
+  tensTurno: TurnoEntrega
+): Promise<void> {
+  const now = new Date().toISOString();
+  const hasNovedades =
+    conductorTurno.estado === "con_novedades" || tensTurno.estado === "con_novedades";
+
+  const merged: TurnoEntrega = {
+    ...conductorTurno,
+    tensSaliente: tensTurno.tensSaliente,
+    tensEntrante: tensTurno.tensEntrante,
+    observacionesTensSaliente: tensTurno.observacionesTensSaliente,
+    observacionesTensEntrante: tensTurno.observacionesTensEntrante,
+    checklistTens: tensTurno.checklistTens,
+    estado: hasNovedades ? "con_novedades" : "completo",
+    actualizadoEn: now,
+  };
+
+  await saveTurno(merged);
+
+  // Re-point any novedades tied to the removed TENS-only document to the consolidated folio
+  try {
+    const novSnap = await getDocs(
+      query(collection(db, "novedades"), where("turnoId", "==", tensTurno.id))
+    );
+    for (const d of novSnap.docs) {
+      await updateDoc(d.ref, {
+        turnoId: conductorTurno.id,
+        folioTurno: conductorTurno.codigoFolio,
+      });
+    }
+  } catch (e) {
+    console.warn("Advertencia reasignando novedades al consolidar turnos:", e);
+  }
+
+  await deleteDoc(doc(db, "entregas_turno", tensTurno.id));
 }
 
 /**

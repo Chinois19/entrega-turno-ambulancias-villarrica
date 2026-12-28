@@ -8,6 +8,8 @@ import {
   deleteTurno,
   deleteRegistroConductor,
   deleteRegistroTens,
+  findConsolidatableTurnoPairs,
+  consolidarParTurnos,
 } from '../firebase/firestoreService';
 import { FormularioConductorView } from './FormularioConductorView';
 import { FormularioTensView } from './FormularioTensView';
@@ -36,7 +38,8 @@ import {
   SlidersHorizontal,
   Calendar,
   ChevronDown,
-  RotateCcw
+  RotateCcw,
+  Link2
 } from 'lucide-react';
 import jsPDF from 'jspdf';
 
@@ -58,6 +61,7 @@ export const DashboardGestionView: React.FC = () => {
   const [turnoTensEditando, setTurnoTensEditando] = useState<TurnoEntrega | null>(null);
   const [turnoEliminando, setTurnoEliminando] = useState<{ turno: TurnoEntrega; tipo: 'conductor' | 'tens' | 'todo' } | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [isConsolidating, setIsConsolidating] = useState(false);
   const [exportingPdfId, setExportingPdfId] = useState<string | null>(null);
   const [feedbackToast, setFeedbackToast] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
 
@@ -178,6 +182,54 @@ export const DashboardGestionView: React.FC = () => {
   });
 
   const turnosPendientes = turnos.filter(t => t.estado === 'pendiente_tens' || t.estado === 'pendiente_conductor');
+  const consolidatablePairs = findConsolidatableTurnoPairs(turnos);
+
+  const handleConsolidarTodos = async () => {
+    if (consolidatablePairs.length === 0) return;
+    setIsConsolidating(true);
+    try {
+      let mergedCount = 0;
+      for (const pair of consolidatablePairs) {
+        await consolidarParTurnos(pair.conductorTurno, pair.tensTurno);
+        mergedCount += 1;
+      }
+      setFeedbackToast({
+        type: 'success',
+        msg: `Se unieron correctamente ${mergedCount} ${mergedCount === 1 ? 'par de registros coincidentes' : 'pares de registros coincidentes'} en entregas completas.`,
+      });
+      setTimeout(() => setFeedbackToast(null), 5000);
+    } catch (err: any) {
+      console.error('Error consolidando turnos coincidentes:', err);
+      setFeedbackToast({
+        type: 'error',
+        msg: err?.message || 'No se pudieron consolidar los registros coincidentes.',
+      });
+      setTimeout(() => setFeedbackToast(null), 5000);
+    } finally {
+      setIsConsolidating(false);
+    }
+  };
+
+  const handleConsolidarPar = async (pair: ReturnType<typeof findConsolidatableTurnoPairs>[number]) => {
+    setIsConsolidating(true);
+    try {
+      await consolidarParTurnos(pair.conductorTurno, pair.tensTurno);
+      setFeedbackToast({
+        type: 'success',
+        msg: `Turno de ${pair.patente} (${formatDateChip(pair.fechaKey)} · ${pair.turnoTipo}) consolidado como registro completo.`,
+      });
+      setTimeout(() => setFeedbackToast(null), 4500);
+    } catch (err: any) {
+      console.error('Error consolidando par de turno:', err);
+      setFeedbackToast({
+        type: 'error',
+        msg: err?.message || 'No se pudo consolidar este par de registros.',
+      });
+      setTimeout(() => setFeedbackToast(null), 5000);
+    } finally {
+      setIsConsolidating(false);
+    }
+  };
 
   // Shift breakdown stats for traceability strip (reflects selected date range)
   const totalTurnosEnRango = turnosEnRangoFecha.length || 1;
@@ -908,6 +960,76 @@ export const DashboardGestionView: React.FC = () => {
           )}
         </div>
       </section>
+
+      {/* Consolidación de pares históricos coincidentes (mismo móvil + día + turno) */}
+      {canManageTurnos && consolidatablePairs.length > 0 && (
+        <section
+          aria-label="Registros pendientes coincidentes"
+          className="clinical-card rounded-2xl border-sky-200 dark:border-sky-500/30 bg-sky-50/70 dark:bg-sky-950/25 p-5 space-y-3"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 rounded-xl bg-sky-100 dark:bg-sky-500/20 border border-sky-200 dark:border-sky-500/30 flex items-center justify-center flex-shrink-0">
+                <Link2 className="w-4 h-4 text-sky-700 dark:text-sky-300" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                  {consolidatablePairs.length === 1
+                    ? 'Se detectó 1 par de registros pendientes coincidentes'
+                    : `Se detectaron ${consolidatablePairs.length} pares de registros pendientes coincidentes`}
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+                  Comparten exactamente el mismo móvil, día y tipo de turno (un registro de Conductor y uno de TENS por separado). Puedes unirlos en entregas completas conservando todas sus pautas y firmas.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              disabled={isConsolidating}
+              onClick={handleConsolidarTodos}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 dark:bg-sky-500 dark:hover:bg-sky-400 text-white dark:text-slate-950 text-xs font-bold shadow-xs transition-colors disabled:opacity-50 self-start sm:self-center whitespace-nowrap"
+            >
+              <Link2 className="w-3.5 h-3.5" />
+              {isConsolidating
+                ? 'Consolidando...'
+                : consolidatablePairs.length === 1
+                ? 'Unir en registro completo'
+                : `Unir los ${consolidatablePairs.length} pares`}
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+            {consolidatablePairs.map((pair) => (
+              <div
+                key={`${pair.conductorTurno.id}-${pair.tensTurno.id}`}
+                className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900/90 border border-sky-200/80 dark:border-slate-800 text-xs"
+              >
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5 font-semibold text-slate-900 dark:text-slate-100">
+                    <span className="font-mono font-extrabold">{pair.patente}</span>
+                    <span className="text-slate-400">·</span>
+                    <span className="tabular-nums">{formatDateChip(pair.fechaKey)}</span>
+                    <span className="text-slate-400">·</span>
+                    <span className="text-sky-700 dark:text-sky-300">{getShiftMetadata(pair.turnoTipo).shortLabel}</span>
+                  </div>
+                  <p className="text-[11px] text-slate-600 dark:text-slate-400 truncate mt-0.5">
+                    Conductor: <strong className="text-slate-800 dark:text-slate-200">{formatProperName(pair.conductorTurno.conductorSaliente?.nombre)}</strong> + TENS:{' '}
+                    <strong className="text-slate-800 dark:text-slate-200">{formatProperName(pair.tensTurno.tensSaliente?.nombre)}</strong>
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={isConsolidating}
+                  onClick={() => handleConsolidarPar(pair)}
+                  className="px-2.5 py-1.5 rounded-lg bg-sky-50 dark:bg-sky-500/15 hover:bg-sky-100 dark:hover:bg-sky-500/25 border border-sky-200 dark:border-sky-500/30 text-sky-700 dark:text-sky-300 text-[11px] font-bold transition-colors disabled:opacity-50 whitespace-nowrap"
+                >
+                  Unir
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Historial General de Turnos y Exportación */}
       <div className="clinical-card rounded-2xl p-6 space-y-4">
