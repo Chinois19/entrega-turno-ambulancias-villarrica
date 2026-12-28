@@ -556,15 +556,15 @@ export const MantenedorUsuariosView: React.FC = () => {
   const getRolBadge = (r: UserRole) => {
     switch (r) {
       case 'calidad':
-        return <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-purple-100 text-purple-700">Encargada Calidad</span>;
+        return <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-purple-100 dark:bg-purple-500/20 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-500/30">Encargada Calidad</span>;
       case 'transporte':
-        return <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-700">Encargado Transporte</span>;
+        return <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-500/30">Encargado Transporte</span>;
       case 'tens':
-        return <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-teal-100 text-teal-700">TENS</span>;
+        return <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-teal-100 dark:bg-teal-500/20 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-500/30">TENS</span>;
       case 'conductor':
-        return <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-sky-100 text-sky-700">Conductor</span>;
+        return <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-sky-100 dark:bg-sky-500/20 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-500/30">Conductor</span>;
       default:
-        return <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700">Admin</span>;
+        return <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">Admin</span>;
     }
   };
 
@@ -583,23 +583,26 @@ export const MantenedorUsuariosView: React.FC = () => {
     }
   };
 
+  const fieldCls =
+    'w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-xs';
+
   return (
     <div className="space-y-6">
       {/* Banner */}
-      <div className="bg-gradient-to-r from-slate-900 to-indigo-950 rounded-2xl p-6 text-white shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 rounded-2xl p-6 text-white shadow-lg border border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-500/20 text-indigo-200 text-xs font-semibold mb-2">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-500/20 text-indigo-200 text-xs font-semibold mb-2 border border-indigo-400/20">
             <ShieldCheck className="w-4 h-4" /> Control de Acceso y Gestión de Nómina
           </div>
-          <h2 className="text-2xl font-black">Administración de Usuarios y Cuentas</h2>
+          <h2 className="text-2xl font-extrabold tracking-tight">Administración de Usuarios y Cuentas</h2>
           <p className="text-sm text-indigo-200/80 mt-1">
-            Gestión oficial para Encargada de Transporte y Administración con resguardo de auditoría clínica
+            Gestión oficial para Encargada de Transporte y Administración con resguardo criptográfico AES-256
           </p>
         </div>
         <button
           type="button"
           onClick={handleOpenCreate}
-          className="flex items-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl shadow-lg transition-all text-xs"
+          className="flex items-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl shadow-lg transition-all text-xs self-start md:self-center"
         >
           <UserPlus className="w-4 h-4" />
           <span>Ingresar Nuevo Funcionario</span>
@@ -607,15 +610,15 @@ export const MantenedorUsuariosView: React.FC = () => {
       </div>
 
       {/* Selector de Pestañas: Activos vs Eliminados/Historial */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-white rounded-2xl p-3 border border-slate-200 shadow-sm">
+      <div className="clinical-card flex flex-col sm:flex-row items-center justify-between gap-4 rounded-2xl p-3">
         <div className="flex items-center gap-2 w-full sm:w-auto">
           <button
             type="button"
             onClick={() => setActiveTab('activos')}
             className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
               activeTab === 'activos'
-                ? 'bg-slate-900 text-white shadow-sm'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                ? 'bg-slate-900 dark:bg-sky-500 text-white dark:text-slate-950 shadow-sm'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800'
             }`}
           >
             <Users className="w-4 h-4" />
@@ -627,12 +630,12 @@ export const MantenedorUsuariosView: React.FC = () => {
             onClick={() => setActiveTab('eliminados')}
             className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
               activeTab === 'eliminados'
-                ? 'bg-red-600 text-white shadow-sm'
-                : 'text-slate-600 hover:text-red-700 hover:bg-red-50'
+                ? 'bg-rose-600 text-white shadow-sm'
+                : 'text-slate-600 dark:text-slate-300 hover:text-rose-700 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/15'
             }`}
           >
             <History className="w-4 h-4" />
-            <span>Cuentas Eliminadas / Historial ({usuariosEliminados.length})</span>
+            <span>Cuentas Eliminadas ({usuariosEliminados.length})</span>
           </button>
         </div>
 
@@ -643,33 +646,33 @@ export const MantenedorUsuariosView: React.FC = () => {
             value={searchTerm}
             onChange={e => setSearchTerm(e.target.value)}
             placeholder="Buscar por nombre, RUN, correo o rol..."
-            className="w-full px-3.5 py-2 pl-9 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-indigo-500"
+            className="w-full px-3.5 py-2 pl-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-xs focus:ring-2 focus:ring-indigo-500"
           />
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
         </div>
       </div>
 
       {/* Tabla de Usuarios */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div className="clinical-card rounded-2xl overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider">
+            <thead className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 font-bold">
               <tr>
                 <th className="py-3 px-4">Funcionario</th>
                 <th className="py-3 px-4">RUN</th>
-                <th className="py-3 px-4">Contraseña Activa (Encriptada)</th>
+                <th className="py-3 px-4">Contraseña Activa (AES-256)</th>
                 <th className="py-3 px-4">Correo</th>
                 <th className="py-3 px-4">Rol Asignado</th>
                 <th className="py-3 px-4">Estado</th>
                 <th className="py-3 px-4 text-right">Acciones</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {filteredUsuarios.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-slate-400">
-                    {activeTab === 'activos' 
-                      ? "No hay funcionarios registrados en la nómina activa." 
+                  <td colSpan={7} className="py-8 text-center text-slate-400 dark:text-slate-500">
+                    {activeTab === 'activos'
+                      ? "No hay funcionarios registrados en la nómina activa."
                       : "No hay registros de cuentas eliminadas."}
                   </td>
                 </tr>
@@ -678,27 +681,27 @@ export const MantenedorUsuariosView: React.FC = () => {
                   const plainPwd = decryptedPasswords[u.id] || '';
                   const isPwdVisible = !!visiblePasswords[u.id];
                   return (
-                  <tr key={u.id} className="hover:bg-slate-50 transition-colors">
-                    <td className="py-3.5 px-4 font-bold text-slate-800">
+                  <tr key={u.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
+                    <td className="py-3.5 px-4 font-bold text-slate-900 dark:text-slate-100">
                       {formatProperName(u.nombre)}
-                      {u.cargo && <span className="block text-[11px] text-slate-400 font-normal">{u.cargo}</span>}
+                      {u.cargo && <span className="block text-[11px] text-slate-500 dark:text-slate-400 font-normal">{u.cargo}</span>}
                       {u.eliminado && u.motivoBaja && (
-                        <span className="block text-[10px] text-red-600 font-medium mt-0.5">
+                        <span className="block text-[10px] text-rose-600 dark:text-rose-400 font-medium mt-0.5">
                           Motivo: {u.motivoBaja}
                         </span>
                       )}
                     </td>
-                    <td className="py-3.5 px-4 font-mono font-semibold text-slate-700">{u.rut}</td>
+                    <td className="py-3.5 px-4 font-mono font-semibold text-slate-700 dark:text-slate-300 tabular-nums">{u.rut}</td>
                     <td className="py-3.5 px-4">
                       {plainPwd ? (
-                        <div className="inline-flex items-center gap-1.5 bg-slate-100/90 border border-slate-200 px-2.5 py-1 rounded-lg">
-                          <span className="font-mono font-bold text-slate-800 text-xs tracking-wide select-all">
+                        <div className="inline-flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2.5 py-1 rounded-lg">
+                          <span className="font-mono font-bold text-slate-800 dark:text-slate-100 text-xs tracking-wide select-all">
                             {isPwdVisible ? plainPwd : '••••••••••'}
                           </span>
                           <button
                             type="button"
                             onClick={() => toggleShowPassword(u.id)}
-                            className="p-0.5 text-slate-500 hover:text-indigo-600 transition-colors"
+                            className="p-0.5 text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-sky-400 transition-colors"
                             title={isPwdVisible ? 'Ocultar contraseña' : 'Ver contraseña activa'}
                           >
                             {isPwdVisible ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
@@ -706,11 +709,11 @@ export const MantenedorUsuariosView: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => copyRowPassword(u.id, plainPwd)}
-                            className="p-0.5 text-slate-500 hover:text-emerald-600 transition-colors"
+                            className="p-0.5 text-slate-500 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
                             title="Copiar contraseña"
                           >
                             {copiedRowId === u.id ? (
-                              <Check className="w-3.5 h-3.5 text-emerald-600" />
+                              <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                             ) : (
                               <Copy className="w-3.5 h-3.5" />
                             )}
@@ -720,7 +723,7 @@ export const MantenedorUsuariosView: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => handleResetPassword(u)}
-                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-2 py-1 rounded-lg transition-colors"
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/15 hover:bg-amber-100 dark:hover:bg-amber-500/25 border border-amber-200 dark:border-amber-500/30 px-2 py-1 rounded-lg transition-colors"
                           title="Asignar una clave directa y visible para este funcionario"
                         >
                           <Key className="w-3 h-3" />
@@ -728,12 +731,12 @@ export const MantenedorUsuariosView: React.FC = () => {
                         </button>
                       )}
                     </td>
-                    <td className="py-3.5 px-4 text-slate-600">{u.email}</td>
+                    <td className="py-3.5 px-4 text-slate-600 dark:text-slate-300">{u.email}</td>
                     <td className="py-3.5 px-4">{getRolBadge(u.rol)}</td>
                     <td className="py-3.5 px-4">
                       {u.eliminado ? (
                         <div>
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-red-100 text-red-800 border border-red-200">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 dark:bg-rose-500/20 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30">
                             <Lock className="w-3 h-3" /> Cuenta Eliminada
                           </span>
                           {u.eliminadoEn && (
@@ -744,8 +747,10 @@ export const MantenedorUsuariosView: React.FC = () => {
                         </div>
                       ) : (
                         <div>
-                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold ${
-                            u.activo ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+                          <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                            u.activo
+                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30'
+                              : 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30'
                           }`}>
                             {u.activo ? 'Activo' : 'Desactivado'}
                           </span>
@@ -755,14 +760,13 @@ export const MantenedorUsuariosView: React.FC = () => {
                     <td className="py-3.5 px-4 text-right">
                       {activeTab === 'activos' ? (
                         <div className="flex items-center justify-end gap-1.5 flex-wrap">
-                          {/* BOTÓN OFICIAL DE MODIFICACIÓN DE ROL Y CREDENCIALES */}
                           <button
                             type="button"
                             onClick={() => handleOpenEditModal(u)}
-                            title="Modificar rol, credenciales y datos del funcionario según criterio de Transporte"
-                            className="px-2.5 py-1 text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 hover:border-indigo-300 rounded-lg transition-colors inline-flex items-center gap-1 shadow-sm"
+                            title="Modificar rol, credenciales y datos del funcionario"
+                            className="px-2.5 py-1 text-xs font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-500/15 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 border border-indigo-200 dark:border-indigo-500/30 rounded-lg transition-colors inline-flex items-center gap-1"
                           >
-                            <UserCog className="w-3.5 h-3.5 text-indigo-600" />
+                            <UserCog className="w-3.5 h-3.5" />
                             <span>Modificar Rol</span>
                           </button>
 
@@ -770,9 +774,9 @@ export const MantenedorUsuariosView: React.FC = () => {
                             type="button"
                             onClick={() => handleResetPassword(u)}
                             title="Cambiar o forzar contraseña directamente en el aplicativo"
-                            className="px-2.5 py-1 text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition-colors inline-flex items-center gap-1 shadow-sm"
+                            className="px-2.5 py-1 text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 border border-emerald-200 dark:border-emerald-500/30 rounded-lg transition-colors inline-flex items-center gap-1"
                           >
-                            <Key className="w-3.5 h-3.5 text-emerald-600" />
+                            <Key className="w-3.5 h-3.5" />
                             <span>Cambiar Clave</span>
                           </button>
 
@@ -780,21 +784,22 @@ export const MantenedorUsuariosView: React.FC = () => {
                             type="button"
                             onClick={() => handleToggleActivo(u)}
                             className={`px-2 py-1 text-[11px] font-bold rounded-lg transition-colors ${
-                              u.activo ? 'text-amber-600 hover:bg-amber-50' : 'text-emerald-600 hover:bg-emerald-50'
+                              u.activo
+                                ? 'text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-500/15'
+                                : 'text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-500/15'
                             }`}
                           >
                             {u.activo ? 'Desactivar' : 'Activar'}
                           </button>
 
-                          {/* BOTÓN OFICIAL DE ELIMINAR CUENTA */}
                           <button
                             type="button"
                             onClick={() => handleOpenDeleteModal(u)}
-                            title="Eliminar cuenta, sacar del listado y bloquear registros futuros conservando auditoría anterior"
-                            className="px-2.5 py-1 text-xs font-bold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 hover:border-red-300 rounded-lg transition-colors inline-flex items-center gap-1.5 shadow-sm"
+                            title="Eliminar cuenta, sacar del listado y bloquear registros futuros"
+                            className="px-2.5 py-1 text-xs font-bold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-500/15 hover:bg-rose-100 dark:hover:bg-rose-500/25 border border-rose-200 dark:border-rose-500/30 rounded-lg transition-colors inline-flex items-center gap-1.5"
                           >
-                            <UserX className="w-3.5 h-3.5 text-red-600" />
-                            <span>Eliminar Cuenta</span>
+                            <UserX className="w-3.5 h-3.5" />
+                            <span>Eliminar</span>
                           </button>
                         </div>
                       ) : (
@@ -802,7 +807,7 @@ export const MantenedorUsuariosView: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => handleReactivar(u)}
-                            className="px-3 py-1 text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition-colors inline-flex items-center gap-1.5"
+                            className="px-3 py-1 text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 border border-emerald-200 dark:border-emerald-500/30 rounded-lg transition-colors inline-flex items-center gap-1.5"
                           >
                             <RotateCcw className="w-3.5 h-3.5" />
                             <span>Reactivar Cuenta</span>
@@ -821,76 +826,76 @@ export const MantenedorUsuariosView: React.FC = () => {
 
       {/* MODAL MODIFICAR USUARIO, ROLES Y CREDENCIALES */}
       {userToEdit && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-sm p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-indigo-100 my-8">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4 overflow-y-auto">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-700/80 my-8">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 mb-4">
               <div className="flex items-center gap-2.5">
-                <div className="p-2.5 bg-indigo-100 text-indigo-700 rounded-xl">
+                <div className="p-2.5 bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 rounded-xl">
                   <UserCog className="w-5 h-5" />
                 </div>
                 <div>
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-600">
+                  <span className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400">
                     Criterio de Transporte / Administración
                   </span>
-                  <h3 className="text-lg font-black text-slate-800">Modificar Rol y Credenciales</h3>
+                  <h3 className="text-lg font-extrabold text-slate-900 dark:text-white">Modificar Rol y Credenciales</h3>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setUserToEdit(null)}
-                className="text-slate-400 hover:text-slate-600 text-sm font-bold p-1"
+                className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 text-sm font-bold p-1"
               >
                 ✕
               </button>
             </div>
 
             {editError && (
-              <div className="mb-4 p-3 text-xs bg-red-50 text-red-700 rounded-xl border border-red-200 flex items-start gap-2">
+              <div className="mb-4 p-3 text-xs bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 rounded-xl border border-rose-200 dark:border-rose-500/30 flex items-start gap-2">
                 <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
                 <span>{editError}</span>
               </div>
             )}
 
             {editGeneratedPassword ? (
-              <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-center space-y-3.5">
-                <UserCheck className="w-8 h-8 text-emerald-600 mx-auto" />
-                <h4 className="font-bold text-emerald-900 text-sm">¡Credenciales y Rol Actualizados!</h4>
-                <p className="text-xs text-slate-600">
+              <div className="p-4 bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 rounded-xl text-center space-y-3.5">
+                <UserCheck className="w-8 h-8 text-emerald-600 dark:text-emerald-400 mx-auto" />
+                <h4 className="font-bold text-emerald-900 dark:text-emerald-200 text-sm">Credenciales y Rol Actualizados</h4>
+                <p className="text-xs text-slate-600 dark:text-slate-300">
                   Se ha actualizado el perfil de <strong>{editNombre}</strong> con el rol <strong>{editRol.toUpperCase()}</strong>.
                 </p>
 
                 {editEmailSentTo ? (
-                  <div className="p-3 bg-white rounded-xl border border-emerald-300 text-left text-xs text-slate-700 space-y-1 shadow-sm">
-                    <div className="flex items-center gap-2 text-indigo-700 font-bold">
-                      <Send className="w-4 h-4 text-indigo-600 flex-shrink-0" />
+                  <div className="p-3 bg-white dark:bg-slate-900 rounded-xl border border-emerald-300 dark:border-emerald-500/30 text-left text-xs text-slate-700 dark:text-slate-200 space-y-1 shadow-xs">
+                    <div className="flex items-center gap-2 text-indigo-700 dark:text-indigo-300 font-bold">
+                      <Send className="w-4 h-4 flex-shrink-0" />
                       <span>Notificación automática enviada a:</span>
                     </div>
-                    <p className="font-bold text-slate-900 pl-6">{editEmailSentTo}</p>
+                    <p className="font-bold text-slate-900 dark:text-white pl-6">{editEmailSentTo}</p>
                   </div>
                 ) : null}
 
                 <div className="space-y-1">
-                  <span className="text-[11px] font-semibold text-slate-500 block">
-                    Nueva contraseña provisoria asignada:
+                  <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block">
+                    Nueva contraseña asignada:
                   </span>
-                  <div className="flex items-center justify-center gap-2 p-2.5 bg-white rounded-lg border border-emerald-300 font-mono font-black text-slate-900 text-base">
+                  <div className="flex items-center justify-center gap-2 p-2.5 bg-white dark:bg-slate-950 rounded-lg border border-emerald-300 dark:border-emerald-500/40 font-mono font-black text-slate-900 dark:text-white text-base">
                     <span>{editGeneratedPassword}</span>
                     <button
                       type="button"
                       onClick={() => copyEditToClipboard(editGeneratedPassword)}
-                      className="p-1 text-slate-400 hover:text-slate-700"
+                      className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
                       title="Copiar"
                     >
                       <Copy className="w-4 h-4" />
                     </button>
                   </div>
                 </div>
-                {editCopied && <span className="text-[11px] text-emerald-700 font-bold block">¡Copiado al portapapeles!</span>}
+                {editCopied && <span className="text-[11px] text-emerald-700 dark:text-emerald-400 font-bold block">Copiado al portapapeles</span>}
                 <div className="flex gap-2 pt-1">
                   <button
                     type="button"
                     onClick={() => {
-                      const text = `Hola ${editNombre.trim()}, se han actualizado tus credenciales institucionales para el Sistema de Entrega de Turno de Ambulancias - Hospital de Villarrica.\n\n• Rol asignado: ${editRol.toUpperCase()}\n• RUN de acceso: ${editRut}\n• Contraseña provisoria: ${editGeneratedPassword}\n\nPuedes ingresar directamente desde tu celular o computador en:\nhttps://entrega-turno-ambulancias.pages.dev`;
+                      const text = `Hola ${editNombre.trim()}, se han actualizado tus credenciales institucionales para el Sistema de Entrega de Turno de Ambulancias - Hospital de Villarrica.\n\n• Rol asignado: ${editRol.toUpperCase()}\n• RUN de acceso: ${editRut}\n• Contraseña: ${editGeneratedPassword}\n\nPuedes ingresar directamente desde tu celular o computador en:\nhttps://entrega-turno-ambulancias.pages.dev`;
                       window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank');
                     }}
                     className="flex-1 py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-all shadow-sm"
@@ -901,7 +906,7 @@ export const MantenedorUsuariosView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setUserToEdit(null)}
-                    className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition-all"
+                    className="px-4 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold rounded-xl text-xs transition-all"
                   >
                     Finalizar
                   </button>
@@ -909,15 +914,14 @@ export const MantenedorUsuariosView: React.FC = () => {
               </div>
             ) : (
               <form onSubmit={handleSaveEditUser} className="space-y-4">
-                {/* Selector de Rol Principal */}
-                <div className="p-3.5 bg-indigo-50/70 border border-indigo-100 rounded-xl space-y-2">
-                  <label className="block text-xs font-bold text-indigo-900 uppercase tracking-wider">
+                <div className="p-3.5 bg-indigo-50/70 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/30 rounded-xl space-y-2">
+                  <label className="block text-xs font-bold text-indigo-900 dark:text-indigo-200">
                     Rol Institucional Asignado
                   </label>
                   <select
                     value={editRol}
                     onChange={e => handleEditRoleSelect(e.target.value as UserRole)}
-                    className="w-full px-3 py-2 rounded-xl border border-indigo-300 text-xs font-bold bg-white text-slate-800 focus:ring-2 focus:ring-indigo-500"
+                    className={`${fieldCls} font-bold`}
                   >
                     <option value="conductor">Conductor (Chequeo Mecánico y Turno Vehicular)</option>
                     <option value="tens">TENS (Cabina Sanitaria y Equipos Médicos)</option>
@@ -925,113 +929,67 @@ export const MantenedorUsuariosView: React.FC = () => {
                     <option value="calidad">Encargada de Calidad (Auditoría y Acreditación)</option>
                     <option value="admin">Administrador del Sistema (TI y Configuración)</option>
                   </select>
-                  <div className="flex items-start gap-2 text-[11px] text-indigo-800/90 pt-0.5">
-                    <Shield className="w-3.5 h-3.5 text-indigo-600 flex-shrink-0 mt-0.5" />
+                  <div className="flex items-start gap-2 text-[11px] text-indigo-800/90 dark:text-indigo-200/80 pt-0.5">
+                    <Shield className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 flex-shrink-0 mt-0.5" />
                     <span>{getRoleDescription(editRol)}</span>
                   </div>
                 </div>
 
-                {/* Cargo Institucional */}
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Cargo Institucional
-                  </label>
-                  <input
-                    type="text"
-                    value={editCargo}
-                    onChange={e => setEditCargo(e.target.value)}
-                    placeholder="Ej: Conductor SAMU / Traslado"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold"
-                  />
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Cargo Institucional</label>
+                  <input type="text" value={editCargo} onChange={e => setEditCargo(e.target.value)} placeholder="Ej: Conductor SAMU / Traslado" className={`${fieldCls} font-semibold`} />
                 </div>
 
-                {/* Nombre y RUN */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                      Nombre Completo <span className="text-slate-400 font-normal lowercase">(al menos un nombre y dos apellidos)</span>
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={editNombre}
-                      onChange={e => setEditNombre(e.target.value)}
-                      placeholder="Ej: Aldo Balladares González"
-                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold"
-                    />
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Nombre Completo</label>
+                    <input type="text" required value={editNombre} onChange={e => setEditNombre(e.target.value)} placeholder="Ej: Aldo Balladares González" className={`${fieldCls} font-semibold`} />
                   </div>
-
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                      RUN / RUT
-                    </label>
-                    <input
-                      type="text"
-                      value={editRut}
-                      onChange={e => setEditRut(formatRut(e.target.value))}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono font-bold bg-slate-50"
-                    />
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">RUN / RUT</label>
+                    <input type="text" value={editRut} onChange={e => setEditRut(formatRut(e.target.value))} className={`${fieldCls} font-mono font-bold`} />
                   </div>
                 </div>
 
-                {/* Correo Electrónico */}
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Correo Electrónico Institucional
-                  </label>
-                  <input
-                    type="email"
-                    value={editEmail}
-                    onChange={e => setEditEmail(e.target.value)}
-                    placeholder="correo@redsalud.gob.cl"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
-                  />
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Correo Electrónico Institucional</label>
+                  <input type="email" value={editEmail} onChange={e => setEditEmail(e.target.value)} placeholder="correo@redsalud.gob.cl" className={fieldCls} />
                 </div>
 
-                {/* Sección Modificar Credenciales / Contraseña */}
-                <div className="pt-2 border-t border-slate-100 space-y-2.5">
+                <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
                   <label className="flex items-center gap-2 cursor-pointer select-none">
                     <input
                       type="checkbox"
                       checked={editResetPassword}
                       onChange={e => setEditResetPassword(e.target.checked)}
-                      className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300"
+                      className="w-4 h-4 rounded accent-indigo-600"
                     />
-                    <span className="text-xs font-bold text-slate-700">
+                    <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
                       Modificar / Asignar nueva contraseña directa en el aplicativo
                     </span>
                   </label>
 
                   {editResetPassword && (
-                    <div className="p-3 bg-indigo-50/70 rounded-xl border border-indigo-200 space-y-2">
-                      <p className="text-[11px] text-indigo-900">
-                        La contraseña se aplicará de inmediato (sin requerir enlaces de correo ni bloqueos) y quedará resguardada con encriptación AES-256 en la colección <code className="font-mono font-bold">usuarios</code>, visible en tiempo real para Administración y Jefe de Transporte.
+                    <div className="p-3 bg-indigo-50/70 dark:bg-indigo-500/10 rounded-xl border border-indigo-200 dark:border-indigo-500/30 space-y-2">
+                      <p className="text-[11px] text-indigo-900 dark:text-indigo-200">
+                        La contraseña se aplicará de inmediato y quedará resguardada con encriptación AES-256 en <code className="font-mono font-bold">usuarios</code>.
                       </p>
                       <input
                         type="text"
                         value={editCustomPassword}
                         onChange={e => setEditCustomPassword(e.target.value)}
                         placeholder="Escribir contraseña (ej: Minsal2026) o dejar vacío para autogenerar"
-                        className="w-full px-3 py-1.5 rounded-lg border border-indigo-300 text-xs font-mono font-bold bg-white"
+                        className={`${fieldCls} font-mono font-bold`}
                       />
                     </div>
                   )}
                 </div>
 
-                <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
-                  <button
-                    type="button"
-                    onClick={() => setUserToEdit(null)}
-                    disabled={editSaving}
-                    className="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-bold"
-                  >
+                <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                  <button type="button" onClick={() => setUserToEdit(null)} disabled={editSaving} className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold">
                     Cancelar
                   </button>
-                  <button
-                    type="submit"
-                    disabled={editSaving}
-                    className="flex items-center gap-1.5 px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-md disabled:opacity-50 transition-all"
-                  >
+                  <button type="submit" disabled={editSaving} className="flex items-center gap-1.5 px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-md disabled:opacity-50 transition-all">
                     <Save className="w-4 h-4" />
                     <span>{editSaving ? "Guardando..." : "Guardar Modificaciones"}</span>
                   </button>
@@ -1044,60 +1002,43 @@ export const MantenedorUsuariosView: React.FC = () => {
 
       {/* Modal Confirmación de Eliminación de Cuenta */}
       {userToDelete && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-sm p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-red-100 space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-700/80 space-y-4">
             <div className="flex items-start gap-3">
-              <div className="p-3 bg-red-100 text-red-700 rounded-xl">
+              <div className="p-3 bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-400 rounded-xl">
                 <UserX className="w-6 h-6" />
               </div>
               <div className="flex-1">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-red-600">
+                <span className="text-[11px] font-bold text-rose-600 dark:text-rose-400">
                   Acción de Seguridad • Transporte y Calidad
                 </span>
-                <h3 className="text-lg font-black text-slate-900">
+                <h3 className="text-lg font-extrabold text-slate-900 dark:text-white">
                   ¿Eliminar Cuenta de {userToDelete.nombre}?
                 </h3>
-                <p className="text-xs text-slate-500 font-mono">
+                <p className="text-xs text-slate-500 dark:text-slate-400 font-mono">
                   RUN: {userToDelete.rut} • Rol: {userToDelete.rol}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setUserToDelete(null)}
-                className="text-slate-400 hover:text-slate-600 text-sm font-bold p-1"
-              >
+              <button type="button" onClick={() => setUserToDelete(null)} className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 text-sm font-bold p-1">
                 ✕
               </button>
             </div>
 
-            {/* Aviso de resguardo de datos y bloqueo futuro */}
-            <div className="p-3.5 bg-amber-50 rounded-xl border border-amber-200 text-xs text-amber-900 space-y-2">
-              <div className="flex items-center gap-2 font-bold text-amber-800">
-                <ShieldCheck className="w-4 h-4 flex-shrink-0 text-amber-700" />
+            <div className="p-3.5 bg-amber-50 dark:bg-amber-500/10 rounded-xl border border-amber-200 dark:border-amber-500/30 text-xs text-amber-900 dark:text-amber-200 space-y-2">
+              <div className="flex items-center gap-2 font-bold">
+                <ShieldCheck className="w-4 h-4 flex-shrink-0" />
                 <span>Efectos de la eliminación:</span>
               </div>
-              <ul className="list-disc pl-5 space-y-1 text-[11px] text-amber-800">
-                <li>
-                  <strong>Saldrá inmediatamente del listado activo</strong> de funcionarios del sistema.
-                </li>
-                <li>
-                  <strong>Bloqueo de acceso futuro:</strong> No podrá iniciar sesión ni registrarse nuevamente con este RUN sin autorización.
-                </li>
-                <li>
-                  <strong>Preservación de datos anteriores:</strong> Todas las entregas de turno, firmas digitales y novedades reportadas previamente permanecerán resguardadas intactas para fines de acreditación legal y sanitaria.
-                </li>
+              <ul className="list-disc pl-5 space-y-1 text-[11px] opacity-90">
+                <li><strong>Saldrá inmediatamente del listado activo</strong> de funcionarios.</li>
+                <li><strong>Bloqueo de acceso futuro:</strong> No podrá iniciar sesión con este RUN sin autorización.</li>
+                <li><strong>Preservación de datos anteriores:</strong> Entregas, firmas y novedades quedan intactas para acreditación.</li>
               </ul>
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                Motivo de la Eliminación / Salida
-              </label>
-              <select
-                value={motivoEliminacion}
-                onChange={e => setMotivoEliminacion(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white"
-              >
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Motivo de la Eliminación / Salida</label>
+              <select value={motivoEliminacion} onChange={e => setMotivoEliminacion(e.target.value)} className={`${fieldCls} font-semibold`}>
                 <option value="Término de funciones / Desvinculación laboral">Término de funciones / Desvinculación laboral</option>
                 <option value="Renuncia voluntaria">Renuncia voluntaria</option>
                 <option value="Traslado a otro establecimiento / Servicio de Salud">Traslado a otro establecimiento / Servicio de Salud</option>
@@ -1107,21 +1048,11 @@ export const MantenedorUsuariosView: React.FC = () => {
               </select>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={() => setUserToDelete(null)}
-                disabled={deletingLoading}
-                className="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-bold"
-              >
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <button type="button" onClick={() => setUserToDelete(null)} disabled={deletingLoading} className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold">
                 Cancelar
               </button>
-              <button
-                type="button"
-                onClick={handleConfirmDelete}
-                disabled={deletingLoading}
-                className="flex items-center gap-1.5 px-5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold shadow-md disabled:opacity-50 transition-all"
-              >
+              <button type="button" onClick={handleConfirmDelete} disabled={deletingLoading} className="flex items-center gap-1.5 px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-md disabled:opacity-50 transition-all">
                 <Trash2 className="w-4 h-4" />
                 <span>{deletingLoading ? "Eliminando..." : "Confirmar y Eliminar Cuenta"}</span>
               </button>
@@ -1132,75 +1063,63 @@ export const MantenedorUsuariosView: React.FC = () => {
 
       {/* Modal Crear Usuario */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-sm p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-700/80 max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 mb-4">
               <div>
-                <span className="text-xs font-bold text-indigo-600 uppercase tracking-wider">
+                <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400">
                   Nómina Oficial Hospital de Villarrica
                 </span>
-                <h3 className="text-lg font-black text-slate-800">Ingresar Nuevo Funcionario</h3>
+                <h3 className="text-lg font-extrabold text-slate-900 dark:text-white">Ingresar Nuevo Funcionario</h3>
               </div>
-              <button
-                type="button"
-                onClick={() => setIsModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600 text-sm font-bold p-1"
-              >
+              <button type="button" onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 text-sm font-bold p-1">
                 ✕
               </button>
             </div>
 
             {errorMsg && (
-              <div className="mb-4 p-3 text-xs bg-red-50 text-red-700 rounded-xl border border-red-200 flex items-start gap-2">
+              <div className="mb-4 p-3 text-xs bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 rounded-xl border border-rose-200 dark:border-rose-500/30 flex items-start gap-2">
                 <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
                 <span className="leading-relaxed">{errorMsg}</span>
               </div>
             )}
 
             {generatedPassword ? (
-              <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-center space-y-3.5">
-                <UserCheck className="w-8 h-8 text-emerald-600 mx-auto" />
-                <h4 className="font-bold text-emerald-900 text-sm">¡Funcionario Ingresado Exitosamente!</h4>
-                
+              <div className="p-4 bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 rounded-xl text-center space-y-3.5">
+                <UserCheck className="w-8 h-8 text-emerald-600 dark:text-emerald-400 mx-auto" />
+                <h4 className="font-bold text-emerald-900 dark:text-emerald-200 text-sm">Funcionario Ingresado Exitosamente</h4>
+
                 {emailSentTo ? (
-                  <div className="p-3 bg-white rounded-xl border border-emerald-300 text-left text-xs text-slate-700 space-y-1 shadow-sm">
-                    <div className="flex items-center gap-2 text-indigo-700 font-bold">
-                      <Send className="w-4 h-4 text-indigo-600 flex-shrink-0" />
+                  <div className="p-3 bg-white dark:bg-slate-900 rounded-xl border border-emerald-300 dark:border-emerald-500/30 text-left text-xs text-slate-700 dark:text-slate-200 space-y-1 shadow-xs">
+                    <div className="flex items-center gap-2 text-indigo-700 dark:text-indigo-300 font-bold">
+                      <Send className="w-4 h-4 flex-shrink-0" />
                       <span>Correo automático enviado a:</span>
                     </div>
-                    <p className="font-bold text-slate-900 pl-6">{emailSentTo}</p>
-                    <p className="text-[11px] text-slate-500 pl-6">
-                      El funcionario ha recibido el correo con sus credenciales provisorias y el enlace para ingresar al sistema.
-                    </p>
+                    <p className="font-bold text-slate-900 dark:text-white pl-6">{emailSentTo}</p>
                   </div>
                 ) : (
-                  <p className="text-xs text-slate-600">
-                    Entrega esta contraseña provisoria al funcionario. El sistema le exigirá definir su clave definitiva en su primer inicio de sesión:
+                  <p className="text-xs text-slate-600 dark:text-slate-300">
+                    Entrega estas credenciales al funcionario para ingresar directamente con su RUN:
                   </p>
                 )}
 
                 <div className="space-y-1">
-                  <span className="text-[11px] font-semibold text-slate-500 block">
-                    {emailSentTo ? "Contraseña provisoria de respaldo (o ingreso directo):" : "Contraseña provisoria generada:"}
+                  <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block">
+                    Contraseña asignada:
                   </span>
-                  <div className="flex items-center justify-center gap-2 p-2.5 bg-white rounded-lg border border-emerald-300 font-mono font-black text-slate-900 text-base">
+                  <div className="flex items-center justify-center gap-2 p-2.5 bg-white dark:bg-slate-950 rounded-lg border border-emerald-300 dark:border-emerald-500/40 font-mono font-black text-slate-900 dark:text-white text-base">
                     <span>{generatedPassword}</span>
-                    <button
-                      type="button"
-                      onClick={() => copyToClipboard(generatedPassword)}
-                      className="p-1 text-slate-400 hover:text-slate-700"
-                      title="Copiar"
-                    >
+                    <button type="button" onClick={() => copyToClipboard(generatedPassword)} className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200" title="Copiar">
                       <Copy className="w-4 h-4" />
                     </button>
                   </div>
                 </div>
-                {copied && <span className="text-[11px] text-emerald-700 font-bold block">¡Copiado al portapapeles!</span>}
+                {copied && <span className="text-[11px] text-emerald-700 dark:text-emerald-400 font-bold block">Copiado al portapapeles</span>}
                 <div className="flex gap-2 pt-1">
                   <button
                     type="button"
                     onClick={() => {
-                      const text = `Hola ${nombre.trim()}, se ha generado tu cuenta de usuario para el Sistema de Entrega de Turno de Ambulancias - Hospital de Villarrica.\n\n• RUT de acceso: ${rut}\n• Contraseña provisoria: ${generatedPassword}\n\nPuedes ingresar directamente desde tu celular o computador en:\nhttps://entrega-turno-ambulancias.pages.dev\n\n(Recuerda cambiar tu contraseña en tu primer ingreso).`;
+                      const text = `Hola ${nombre.trim()}, se ha generado tu cuenta de usuario para el Sistema de Entrega de Turno de Ambulancias - Hospital de Villarrica.\n\n• RUT de acceso: ${rut}\n• Contraseña: ${generatedPassword}\n\nPuedes ingresar directamente desde tu celular o computador en:\nhttps://entrega-turno-ambulancias.pages.dev`;
                       window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank');
                     }}
                     className="flex-1 py-2.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-all shadow-sm"
@@ -1208,11 +1127,7 @@ export const MantenedorUsuariosView: React.FC = () => {
                     <MessageSquare className="w-4 h-4" />
                     Enviar por WhatsApp
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setIsModalOpen(false)}
-                    className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition-all"
-                  >
+                  <button type="button" onClick={() => setIsModalOpen(false)} className="px-4 py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold rounded-xl text-xs transition-all">
                     Cerrar
                   </button>
                 </div>
@@ -1220,54 +1135,30 @@ export const MantenedorUsuariosView: React.FC = () => {
             ) : (
               <form onSubmit={handleCreateUser} className="space-y-3.5">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Nombre Completo <span className="text-slate-400 font-normal lowercase">(al menos un nombre y dos apellidos)</span>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Nombre Completo <span className="text-slate-400 font-normal">(al menos un nombre y dos apellidos)</span>
                   </label>
-                  <input
-                    type="text"
-                    required
-                    value={nombre}
-                    onChange={e => setNombre(e.target.value)}
-                    placeholder="Ej: Marcelo Poblete Vega"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold"
-                  />
+                  <input type="text" required value={nombre} onChange={e => setNombre(e.target.value)} placeholder="Ej: Marcelo Poblete Vega" className={`${fieldCls} font-semibold`} />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    RUN / RUT (Con Guión)
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={rut}
-                    onChange={e => setRut(formatRut(e.target.value))}
-                    placeholder="Ej: 12.345.678-9"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono font-bold"
-                  />
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">RUN / RUT (con guión)</label>
+                  <input type="text" required value={rut} onChange={e => setRut(formatRut(e.target.value))} placeholder="Ej: 12.345.678-9" className={`${fieldCls} font-mono font-bold`} />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Correo Electrónico <span className="text-slate-400 font-normal lowercase">(opcional)</span>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Correo Electrónico <span className="text-slate-400 font-normal">(opcional)</span>
                   </label>
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={e => setEmail(e.target.value)}
-                    placeholder="Opcional: correo@redsalud.gob.cl"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
-                  />
-                  <p className="text-[10px] text-indigo-600 mt-1 font-medium">
-                    📧 Al ingresar el correo, se enviará automáticamente un mensaje con la clave provisoria e instrucciones de acceso. El funcionario siempre podrá ingresar directamente con su <strong>RUT</strong>.
+                  <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="Opcional: correo@redsalud.gob.cl" className={fieldCls} />
+                  <p className="text-[10px] text-indigo-600 dark:text-indigo-400 mt-1 font-medium">
+                    Al ingresar el correo, se enviará un mensaje informativo. El funcionario siempre podrá ingresar con su <strong>RUT</strong>.
                   </p>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                      Rol en el Sistema
-                    </label>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Rol en el Sistema</label>
                     <select
                       value={rol}
                       onChange={e => {
@@ -1278,7 +1169,7 @@ export const MantenedorUsuariosView: React.FC = () => {
                         if (r === 'calidad') setCargo('Referente de Calidad');
                         if (r === 'transporte') setCargo('Jefe de Movilización');
                       }}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white"
+                      className={`${fieldCls} font-bold`}
                     >
                       <option value="conductor">Conductor</option>
                       <option value="tens">TENS</option>
@@ -1286,51 +1177,28 @@ export const MantenedorUsuariosView: React.FC = () => {
                       <option value="transporte">Encargado Transporte</option>
                     </select>
                   </div>
-
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                      Cargo Institucional
-                    </label>
-                    <input
-                      type="text"
-                      value={cargo}
-                      onChange={e => setCargo(e.target.value)}
-                      placeholder="Conductor / TENS"
-                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
-                    />
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Cargo Institucional</label>
+                    <input type="text" value={cargo} onChange={e => setCargo(e.target.value)} placeholder="Conductor / TENS" className={fieldCls} />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Contraseña de Acceso <span className="text-slate-400 font-normal lowercase">(opcional: escribir o dejar vacío para autogenerar)</span>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Contraseña de Acceso <span className="text-slate-400 font-normal">(opcional)</span>
                   </label>
-                  <input
-                    type="text"
-                    value={customCreatePassword}
-                    onChange={e => setCustomCreatePassword(e.target.value)}
-                    placeholder="Ej: Minsal2026 (si se deja vacío se autogenera)"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono font-bold"
-                  />
+                  <input type="text" value={customCreatePassword} onChange={e => setCustomCreatePassword(e.target.value)} placeholder="Ej: Minsal2026 (vacío = autogenerar)" className={`${fieldCls} font-mono font-bold`} />
                 </div>
 
-                <div className="p-3 bg-indigo-50/70 rounded-xl border border-indigo-200 text-[11px] text-indigo-900">
-                  La contraseña quedará activa de inmediato y almacenada con <strong>encriptación AES-256</strong> en la colección <code className="font-mono font-bold">usuarios</code>, visible en tiempo real para Administración y Jefe de Transporte.
+                <div className="p-3 bg-indigo-50/70 dark:bg-indigo-500/10 rounded-xl border border-indigo-200 dark:border-indigo-500/30 text-[11px] text-indigo-900 dark:text-indigo-200">
+                  La contraseña quedará activa de inmediato y almacenada con <strong>encriptación AES-256</strong> en <code className="font-mono font-bold">usuarios</code>, visible en tiempo real para Administración y Jefe de Transporte.
                 </div>
 
                 <div className="flex items-center justify-end gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setIsModalOpen(false)}
-                    className="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-bold"
-                  >
+                  <button type="button" onClick={() => setIsModalOpen(false)} className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold">
                     Cancelar
                   </button>
-                  <button
-                    type="submit"
-                    disabled={saving}
-                    className="flex items-center gap-1.5 px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-md disabled:opacity-50"
-                  >
+                  <button type="submit" disabled={saving} className="flex items-center gap-1.5 px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-md disabled:opacity-50">
                     <Check className="w-4 h-4" />
                     <span>{saving ? "Creando..." : "Crear Usuario"}</span>
                   </button>

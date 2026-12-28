@@ -122,12 +122,17 @@ export interface ChecklistTens {
   oxigenoCilindroLleno: boolean;
 }
 
+export type TipoTurno =
+  | 'Diurno (08:00 - 17:00)'
+  | 'Día (08:00 - 20:00)'
+  | 'Noche (20:00 - 08:00)';
+
 export interface TurnoEntrega {
   id: string;
   codigoFolio: string;
   patente: string;
   fecha: string;
-  turnoTipo: 'Día (08:00 - 20:00)' | 'Noche (20:00 - 08:00)';
+  turnoTipo: TipoTurno;
   kilometraje: number;
   
   // Estado global de la entrega

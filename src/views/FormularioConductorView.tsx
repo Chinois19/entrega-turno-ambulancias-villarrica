@@ -1,31 +1,31 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { Ambulancia, ChecklistConductor, TurnoEntrega, Novedad } from '../types';
+import { Ambulancia, ChecklistConductor, TurnoEntrega, Novedad, TipoTurno } from '../types';
 import { getAmbulancias, getTurnos, saveTurno, saveNovedad, uploadSignature, getUsuarios } from '../firebase/firestoreService';
 import { SignaturePad } from '../components/SignaturePad';
-import { 
-  CheckCircle, 
-  AlertTriangle, 
-  FileText, 
-  Wrench, 
-  Gauge, 
-  Shield, 
+import { ShiftSelector } from '../components/ShiftSelector';
+import {
+  CheckCircle,
+  FileText,
+  Wrench,
+  Gauge,
+  Shield,
   ShieldCheck,
-  Check, 
+  Check,
   AlertCircle,
   Truck,
-  RotateCcw,
-  X
+  X,
+  Clock,
 } from 'lucide-react';
 
 export const FormularioConductorView: React.FC = () => {
   const { currentUser } = useAuth();
   const [ambulancias, setAmbulancias] = useState<Ambulancia[]>([]);
   const [conductores, setConductores] = useState<{ rut: string; nombre: string }[]>([]);
-  const [turnosExistentes, setTurnosExistentes] = useState<TurnoEntrega[]>([]);
+  const [, setTurnosExistentes] = useState<TurnoEntrega[]>([]);
   const [selectedPatente, setSelectedPatente] = useState('');
   const [kilometraje, setKilometraje] = useState<number>(0);
-  const [turnoTipo, setTurnoTipo] = useState<'Día (08:00 - 20:00)' | 'Noche (20:00 - 08:00)'>('Día (08:00 - 20:00)');
+  const [turnoTipo, setTurnoTipo] = useState<TipoTurno>('Día (08:00 - 20:00)');
 
   // Conductor saliente y entrante
   const [rutSaliente, setRutSaliente] = useState(currentUser?.rut || '');
@@ -139,14 +139,12 @@ export const FormularioConductorView: React.FC = () => {
     try {
       const now = new Date().toISOString();
       const folio = `ENT-COND-${Date.now().toString().slice(-8)}`;
-      
-      // Upload signatures to Firebase Storage (not embedded in Firestore)
+
       const [urlSaliente, urlEntrante] = await Promise.all([
         firmaSaliente ? uploadSignature(folio, 'conductor_saliente', firmaSaliente) : Promise.resolve(''),
         firmaEntrante ? uploadSignature(folio, 'conductor_entrante', firmaEntrante) : Promise.resolve(''),
       ]);
-      
-      // Evaluar si se deben generar novedades automáticas para Calidad / Transporte
+
       const novedadesParaCrear: Novedad[] = [];
 
       if (checklist.cinturonConductor === 'No Operativo' || checklist.cinturonCopiloto === 'No Operativo') {
@@ -257,12 +255,10 @@ export const FormularioConductorView: React.FC = () => {
         });
       }
 
-      // Guardar Novedades generadas
       for (const nov of novedadesParaCrear) {
         await saveNovedad(nov);
       }
 
-      // Guardar el turno consolidado
       const nuevoTurno: TurnoEntrega = {
         id: folio,
         codigoFolio: folio,
@@ -292,10 +288,9 @@ export const FormularioConductorView: React.FC = () => {
       };
 
       await saveTurno(nuevoTurno);
-      setSuccessMessage(`Turno ${folio} registrado con éxito. Se guardó el check mecánico y las firmas digitales.`);
+      setSuccessMessage(`Turno ${folio} (${turnoTipo}) registrado con éxito. Se guardó el check mecánico y las firmas digitales.`);
       window.scrollTo({ top: 0, behavior: 'smooth' });
-      
-      // Reset firmas y observaciones
+
       setFirmaSaliente('');
       setFirmaEntrante('');
       setObsSaliente('');
@@ -308,43 +303,58 @@ export const FormularioConductorView: React.FC = () => {
     }
   };
 
+  const selectClass =
+    'w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-sky-500 transition-colors';
+
+  const statusSelectTone = (val: string) => {
+    if (val === 'Critico' || val === 'Malo' || val === 'No Operativo' || val === 'Alerta' || val === '1/4') {
+      return 'border-rose-400 dark:border-rose-500/70 bg-rose-50/70 dark:bg-rose-500/15 text-rose-800 dark:text-rose-200';
+    }
+    if (val === 'Bajo' || val === 'Regular') {
+      return 'border-amber-400 dark:border-amber-500/70 bg-amber-50/70 dark:bg-amber-500/15 text-amber-800 dark:text-amber-200';
+    }
+    return '';
+  };
+
   return (
     <div className="max-w-5xl mx-auto space-y-6 pb-12">
       {/* Header Banner */}
-      <div className="bg-gradient-to-r from-sky-800 to-slate-900 rounded-2xl p-6 text-white shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-gradient-to-r from-sky-800 via-sky-900 to-slate-900 dark:from-sky-950 dark:via-slate-900 dark:to-slate-950 rounded-2xl p-6 text-white shadow-lg border border-sky-700/30 dark:border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-sky-500/20 text-sky-200 text-xs font-semibold mb-2">
-            <Truck className="w-4 h-4" /> Módulo Exclusivo Conductores
+          <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-sky-400/20 text-sky-200 text-xs font-semibold mb-2 border border-sky-400/20">
+            <Truck className="w-4 h-4" /> Módulo Conductores
           </div>
-          <h2 className="text-2xl font-black">Entrega y Recepción de Turno - Conductor</h2>
-          <p className="text-sm text-sky-200/80 mt-1">
-            Pauta de Mantenimiento Preventivo (Hospital de Villarrica)
+          <h2 className="text-2xl font-extrabold tracking-tight">Entrega y Recepción de Turno — Conductor</h2>
+          <p className="text-sm text-sky-100/80 mt-1">
+            Pauta de Mantenimiento Preventivo y Trazabilidad Horaria • Hospital de Villarrica
           </p>
+        </div>
+        <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/10 border border-white/15 text-xs font-semibold self-start md:self-center">
+          <Clock className="w-4 h-4 text-sky-300" />
+          <span className="font-mono tabular-nums">{turnoTipo}</span>
         </div>
       </div>
 
-      {/* Notificación Flotante de Alta Visibilidad (Visible sin importar el scroll) */}
+      {/* Notificaciones Flotantes */}
       {successMessage && (
-        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 max-w-xl w-[92%] animate-in fade-in slide-in-from-top-4 duration-300">
-          <div className="p-4 rounded-2xl bg-gradient-to-r from-emerald-600 to-sky-700 text-white shadow-2xl border-2 border-emerald-300/40 flex items-center justify-between gap-3">
+        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 max-w-xl w-[92%]">
+          <div className="p-4 rounded-2xl bg-emerald-600 dark:bg-emerald-700 text-white shadow-2xl border border-emerald-400/50 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="p-2 bg-white/20 rounded-xl">
-                <CheckCircle className="w-6 h-6 text-emerald-100 flex-shrink-0" />
+              <div className="p-2 bg-white/15 rounded-xl">
+                <CheckCircle className="w-5 h-5 text-white flex-shrink-0" />
               </div>
               <div>
-                <p className="text-xs uppercase font-extrabold tracking-wider text-emerald-200">
-                  ¡Turno de Conductor Registrado Exitosamente!
+                <p className="text-[11px] uppercase font-bold tracking-wider text-emerald-100">
+                  Turno de Conductor Registrado
                 </p>
-                <p className="text-sm font-bold text-white leading-tight">
-                  {successMessage}
-                </p>
+                <p className="text-sm font-semibold text-white leading-tight">{successMessage}</p>
               </div>
             </div>
             <button
               type="button"
               onClick={() => setSuccessMessage(null)}
+              aria-label="Cerrar notificación"
               className="p-1.5 hover:bg-white/20 rounded-lg text-emerald-100 hover:text-white transition-colors"
-              title="Cerrar notificación"
             >
               <X className="w-5 h-5" />
             </button>
@@ -353,26 +363,24 @@ export const FormularioConductorView: React.FC = () => {
       )}
 
       {errorMessage && (
-        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 max-w-xl w-[92%] animate-in fade-in slide-in-from-top-4 duration-300">
-          <div className="p-4 rounded-2xl bg-gradient-to-r from-red-600 to-rose-700 text-white shadow-2xl border-2 border-red-300/40 flex items-center justify-between gap-3">
+        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 max-w-xl w-[92%]">
+          <div className="p-4 rounded-2xl bg-rose-600 dark:bg-rose-700 text-white shadow-2xl border border-rose-400/50 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="p-2 bg-white/20 rounded-xl">
-                <AlertCircle className="w-6 h-6 text-red-100 flex-shrink-0" />
+              <div className="p-2 bg-white/15 rounded-xl">
+                <AlertCircle className="w-5 h-5 text-white flex-shrink-0" />
               </div>
               <div>
-                <p className="text-xs uppercase font-extrabold tracking-wider text-red-200">
+                <p className="text-[11px] uppercase font-bold tracking-wider text-rose-100">
                   Atención requerida
                 </p>
-                <p className="text-sm font-bold text-white leading-tight">
-                  {errorMessage}
-                </p>
+                <p className="text-sm font-semibold text-white leading-tight">{errorMessage}</p>
               </div>
             </div>
             <button
               type="button"
               onClick={() => setErrorMessage(null)}
-              className="p-1.5 hover:bg-white/20 rounded-lg text-red-100 hover:text-white transition-colors"
-              title="Cerrar notificación"
+              aria-label="Cerrar notificación"
+              className="p-1.5 hover:bg-white/20 rounded-lg text-rose-100 hover:text-white transition-colors"
             >
               <X className="w-5 h-5" />
             </button>
@@ -381,90 +389,84 @@ export const FormularioConductorView: React.FC = () => {
       )}
 
       <form onSubmit={handleSubmit} className="space-y-6">
-        {/* Identificación del Móvil y Turno */}
-        <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
-          <h3 className="text-base font-bold text-slate-800 flex items-center gap-2 mb-4">
-            <Gauge className="w-5 h-5 text-sky-600" />
-            1. Identificación del Móvil y Horario
+        {/* 1. Identificación del Móvil y Turno */}
+        <section className="clinical-card rounded-2xl p-6 space-y-5">
+          <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+            <Gauge className="w-5 h-5 text-sky-600 dark:text-sky-400" />
+            1. Identificación del Móvil y Tipo de Turno
           </h3>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                 Placa Patente del Móvil
               </label>
               <select
                 value={selectedPatente}
                 onChange={e => handlePatenteChange(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-sky-500 text-sm font-bold bg-white text-slate-800"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-sky-500 text-sm font-bold bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
               >
                 {ambulancias.map(a => (
                   <option key={a.patente} value={a.patente}>
-                    {a.patente} - {a.nombreMovil} ({a.modelo})
+                    {a.patente} — {a.nombreMovil} ({a.modelo})
                   </option>
                 ))}
               </select>
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                Kilometraje de Recepción
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                Kilometraje de Recepción (Odómetro)
               </label>
               <input
                 type="number"
                 required
                 value={kilometraje}
                 onChange={e => setKilometraje(Number(e.target.value))}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-sky-500 text-sm font-semibold bg-white text-slate-800"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-sky-500 text-sm font-mono font-bold tabular-nums bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
               />
             </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                Tipo de Turno
-              </label>
-              <select
-                value={turnoTipo}
-                onChange={e => setTurnoTipo(e.target.value as any)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-sky-500 text-sm font-semibold bg-white text-slate-800"
-              >
-                <option value="Día (08:00 - 20:00)">Día (08:00 - 20:00)</option>
-                <option value="Noche (20:00 - 08:00)">Noche (20:00 - 08:00)</option>
-              </select>
-            </div>
           </div>
-        </div>
 
-        {/* Sección: Lista de Chequeo de Fijaciones */}
-        <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
-          <h3 className="text-base font-bold text-slate-800 flex items-center gap-2 mb-4">
-            <ShieldCheck className="w-5 h-5 text-sky-600" />
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">
+              Tipo de Turno (Trazabilidad Horaria)
+            </label>
+            <ShiftSelector value={turnoTipo} onChange={setTurnoTipo} />
+          </div>
+        </section>
+
+        {/* 2. Lista de Chequeo de Fijaciones */}
+        <section className="clinical-card rounded-2xl p-6">
+          <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2 mb-4">
+            <ShieldCheck className="w-5 h-5 text-sky-600 dark:text-sky-400" />
             2. Lista de Chequeo de Fijaciones
           </h3>
 
-          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
-            <h4 className="text-xs font-black uppercase tracking-wider text-sky-800">
+          <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/80 space-y-3">
+            <h4 className="text-xs font-bold text-sky-800 dark:text-sky-300">
               Cinturones de Seguridad Asientos Cabina Conductor
             </h4>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs font-semibold text-slate-700">
-              <div className="flex items-center justify-between p-2.5 rounded-lg bg-white border border-slate-200">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs font-semibold text-slate-700 dark:text-slate-200">
+              <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80">
                 <span>Cinturón Asiento Conductor:</span>
                 <select
                   value={checklist.cinturonConductor}
                   onChange={e => setChecklist({ ...checklist, cinturonConductor: e.target.value as any })}
-                  className="px-2.5 py-1 rounded border border-slate-300 bg-white font-medium text-slate-800"
+                  className={`px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-semibold ${statusSelectTone(checklist.cinturonConductor)}`}
                 >
                   <option value="Operativo">Operativo</option>
                   <option value="No Operativo">No Operativo</option>
                 </select>
               </div>
 
-              <div className="flex items-center justify-between p-2.5 rounded-lg bg-white border border-slate-200">
+              <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80">
                 <span>Cinturón Asiento Copiloto:</span>
                 <select
                   value={checklist.cinturonCopiloto}
                   onChange={e => setChecklist({ ...checklist, cinturonCopiloto: e.target.value as any })}
-                  className="px-2.5 py-1 rounded border border-slate-300 bg-white font-medium text-slate-800"
+                  className={`px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-semibold ${statusSelectTone(checklist.cinturonCopiloto)}`}
                 >
                   <option value="Operativo">Operativo</option>
                   <option value="No Operativo">No Operativo</option>
@@ -472,98 +474,102 @@ export const FormularioConductorView: React.FC = () => {
               </div>
             </div>
           </div>
-        </div>
+        </section>
 
-        {/* Sección: Documentación y Bitácora */}
-        <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
-          <h3 className="text-base font-bold text-slate-800 flex items-center gap-2 mb-4">
-            <FileText className="w-5 h-5 text-sky-600" />
+        {/* 3. Documentación y Verificaciones Administrativas */}
+        <section className="clinical-card rounded-2xl p-6">
+          <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2 mb-4">
+            <FileText className="w-5 h-5 text-sky-600 dark:text-sky-400" />
             3. Documentación y Verificaciones Administrativas
           </h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
-            <label className="flex items-center gap-3 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
+            <label className="flex items-center gap-3 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer transition-colors">
               <input
                 type="checkbox"
                 checked={checklist.permisoCirculacion}
                 onChange={e => setChecklist({ ...checklist, permisoCirculacion: e.target.checked })}
-                className="w-5 h-5 text-sky-600 rounded"
+                className="w-4 h-4 accent-sky-600 rounded"
               />
-              <span className="text-xs font-semibold text-slate-700">Permiso de Circulación Vigente</span>
+              <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">Permiso de Circulación Vigente</span>
             </label>
 
-            <label className="flex items-center gap-3 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
+            <label className="flex items-center gap-3 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer transition-colors">
               <input
                 type="checkbox"
                 checked={checklist.revisionTecnica}
                 onChange={e => setChecklist({ ...checklist, revisionTecnica: e.target.checked })}
-                className="w-5 h-5 text-sky-600 rounded"
+                className="w-4 h-4 accent-sky-600 rounded"
               />
-              <span className="text-xs font-semibold text-slate-700">Revisión Técnica al Día</span>
+              <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">Revisión Técnica al Día</span>
             </label>
 
-            <div className="p-3 rounded-xl border border-slate-200">
-              <span className="block text-xs font-bold text-slate-600 mb-1">Tarjeta de Combustible</span>
+            <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/50 dark:bg-slate-800/40">
+              <span className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Tarjeta de Combustible</span>
               <div className="flex gap-4">
-                <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer">
+                <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer">
                   <input
                     type="radio"
                     name="tarjetaCombustible"
                     value="Si"
                     checked={checklist.tarjetaCombustible === 'Si'}
                     onChange={() => setChecklist({ ...checklist, tarjetaCombustible: 'Si' })}
+                    className="accent-sky-600"
                   /> Sí
                 </label>
-                <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer">
+                <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer">
                   <input
                     type="radio"
                     name="tarjetaCombustible"
                     value="No"
                     checked={checklist.tarjetaCombustible === 'No'}
                     onChange={() => setChecklist({ ...checklist, tarjetaCombustible: 'No' })}
+                    className="accent-sky-600"
                   /> No
                 </label>
               </div>
             </div>
 
-            <div className="p-3 rounded-xl border border-slate-200">
-              <span className="block text-xs font-bold text-slate-600 mb-1">Bitácora del Móvil al Día</span>
+            <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/50 dark:bg-slate-800/40">
+              <span className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Bitácora del Móvil al Día</span>
               <div className="flex gap-4">
-                <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer">
+                <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer">
                   <input
                     type="radio"
                     name="bitacoraMovil"
                     value="Si"
                     checked={checklist.bitacoraMovil === 'Si'}
                     onChange={() => setChecklist({ ...checklist, bitacoraMovil: 'Si' })}
+                    className="accent-sky-600"
                   /> Sí
                 </label>
-                <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer">
+                <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer">
                   <input
                     type="radio"
                     name="bitacoraMovil"
                     value="No"
                     checked={checklist.bitacoraMovil === 'No'}
                     onChange={() => setChecklist({ ...checklist, bitacoraMovil: 'No' })}
+                    className="accent-sky-600"
                   /> No
                 </label>
               </div>
             </div>
           </div>
-        </div>
+        </section>
 
-        {/* Sección: Niveles y Fluidos */}
-        <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
-          <h3 className="text-base font-bold text-slate-800 flex items-center gap-2 mb-4">
-            <Wrench className="w-5 h-5 text-sky-600" />
+        {/* 4. Control de Fluidos y Niveles Técnico-Mecánicos */}
+        <section className="clinical-card rounded-2xl p-6">
+          <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2 mb-4">
+            <Wrench className="w-5 h-5 text-sky-600 dark:text-sky-400" />
             4. Control de Fluidos y Niveles Técnico-Mecánicos
           </h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-bold text-slate-600 mb-1">Nivel de Aceite de Motor</label>
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Nivel de Aceite de Motor</label>
               <select
                 value={checklist.nivelAceite}
                 onChange={e => setChecklist({ ...checklist, nivelAceite: e.target.value as any })}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white"
+                className={`${selectClass} ${statusSelectTone(checklist.nivelAceite)}`}
               >
                 <option value="Normal">Normal (Entre Min y Max)</option>
                 <option value="Bajo">Bajo (Requiere Relleno)</option>
@@ -572,11 +578,11 @@ export const FormularioConductorView: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-600 mb-1">Nivel de Agua / Refrigerante</label>
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Nivel de Agua / Refrigerante</label>
               <select
                 value={checklist.nivelAguaRefrigerante}
                 onChange={e => setChecklist({ ...checklist, nivelAguaRefrigerante: e.target.value as any })}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white"
+                className={`${selectClass} ${statusSelectTone(checklist.nivelAguaRefrigerante)}`}
               >
                 <option value="Normal">Normal</option>
                 <option value="Bajo">Bajo</option>
@@ -585,11 +591,11 @@ export const FormularioConductorView: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-600 mb-1">Nivel Combustible</label>
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Nivel Combustible</label>
               <select
                 value={checklist.nivelCombustible}
                 onChange={e => setChecklist({ ...checklist, nivelCombustible: e.target.value as any })}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white"
+                className={`${selectClass} ${statusSelectTone(checklist.nivelCombustible)}`}
               >
                 <option value="Lleno">Lleno (Óptimo)</option>
                 <option value="3/4">3/4 de Estanque</option>
@@ -599,11 +605,11 @@ export const FormularioConductorView: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-600 mb-1">Líquido de Frenos</label>
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Líquido de Frenos</label>
               <select
                 value={checklist.nivelLiquidoFrenos}
                 onChange={e => setChecklist({ ...checklist, nivelLiquidoFrenos: e.target.value as any })}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white"
+                className={`${selectClass} ${statusSelectTone(checklist.nivelLiquidoFrenos)}`}
               >
                 <option value="Normal">Normal</option>
                 <option value="Bajo">Bajo</option>
@@ -612,11 +618,11 @@ export const FormularioConductorView: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-600 mb-1">Líquido Dirección Hidráulica</label>
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Líquido Dirección Hidráulica</label>
               <select
                 value={checklist.nivelLiquidoDireccion}
                 onChange={e => setChecklist({ ...checklist, nivelLiquidoDireccion: e.target.value as any })}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white"
+                className={`${selectClass} ${statusSelectTone(checklist.nivelLiquidoDireccion)}`}
               >
                 <option value="Normal">Normal</option>
                 <option value="Bajo">Bajo</option>
@@ -625,11 +631,11 @@ export const FormularioConductorView: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-600 mb-1">Estado de sistema Sistema AdBlue</label>
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Estado de Sistema AdBlue</label>
               <select
                 value={checklist.estadoAdBlue || 'Normal'}
                 onChange={e => setChecklist({ ...checklist, estadoAdBlue: e.target.value as any })}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white"
+                className={`${selectClass} ${statusSelectTone(checklist.estadoAdBlue || 'Normal')}`}
               >
                 <option value="Normal">Normal</option>
                 <option value="Bajo">Bajo</option>
@@ -639,11 +645,11 @@ export const FormularioConductorView: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-600 mb-1">Estado de Baterías / Carga</label>
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Estado de Baterías / Carga</label>
               <select
                 value={checklist.sistemaCargaBaterias}
                 onChange={e => setChecklist({ ...checklist, sistemaCargaBaterias: e.target.value as any })}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white"
+                className={`${selectClass} ${statusSelectTone(checklist.sistemaCargaBaterias)}`}
               >
                 <option value="Bueno">Bueno (Carga y arranque OK)</option>
                 <option value="Regular">Regular</option>
@@ -651,21 +657,21 @@ export const FormularioConductorView: React.FC = () => {
               </select>
             </div>
           </div>
-        </div>
+        </section>
 
-        {/* Sección: Neumáticos, Luces y Seguridad */}
-        <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
-          <h3 className="text-base font-bold text-slate-800 flex items-center gap-2 mb-4">
-            <Shield className="w-5 h-5 text-sky-600" />
+        {/* 5. Estado Mecánico Exterior, Luces, Neumáticos y Herramientas */}
+        <section className="clinical-card rounded-2xl p-6">
+          <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2 mb-4">
+            <Shield className="w-5 h-5 text-sky-600 dark:text-sky-400" />
             5. Estado Mecánico Exterior, Luces, Neumáticos y Herramientas
           </h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-bold text-slate-600 mb-1">Estado de Neumáticos</label>
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Estado de Neumáticos</label>
               <select
                 value={checklist.estadoNeumaticos}
                 onChange={e => setChecklist({ ...checklist, estadoNeumaticos: e.target.value as any })}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white"
+                className={`${selectClass} ${statusSelectTone(checklist.estadoNeumaticos)}`}
               >
                 <option value="Bueno">Bueno</option>
                 <option value="Regular">Regular</option>
@@ -674,11 +680,11 @@ export const FormularioConductorView: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-600 mb-1">Luces, Balizas y Sirenas</label>
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Luces, Balizas y Sirenas</label>
               <select
                 value={checklist.lucesBalizasSirena}
                 onChange={e => setChecklist({ ...checklist, lucesBalizasSirena: e.target.value as any })}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white"
+                className={`${selectClass} ${statusSelectTone(checklist.lucesBalizasSirena)}`}
               >
                 <option value="Operativo">Operativo (Todo Conforme)</option>
                 <option value="No Operativo">No Operativo (Falla)</option>
@@ -686,11 +692,11 @@ export const FormularioConductorView: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-600 mb-1">Testigos en Tablero</label>
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Testigos en Tablero</label>
               <select
                 value={checklist.testigosTablero}
                 onChange={e => setChecklist({ ...checklist, testigosTablero: e.target.value as any })}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white"
+                className={`${selectClass} ${statusSelectTone(checklist.testigosTablero)}`}
               >
                 <option value="Normal">Normal (Sin alertas encendidas)</option>
                 <option value="Alerta">Alerta Encendida (Check Engine/ABS/etc)</option>
@@ -698,55 +704,34 @@ export const FormularioConductorView: React.FC = () => {
             </div>
           </div>
 
-          {/* Checklist de Herramientas Obligatorias */}
-          <div className="mt-4 pt-4 border-t border-slate-100 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
-            <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={checklist.gataElevadora}
-                onChange={e => setChecklist({ ...checklist, gataElevadora: e.target.checked })}
-                className="w-4 h-4 text-sky-600 rounded"
-              /> Gata Elevadora
-            </label>
-            <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={checklist.juegoLlaves}
-                onChange={e => setChecklist({ ...checklist, juegoLlaves: e.target.checked })}
-                className="w-4 h-4 text-sky-600 rounded"
-              /> Juego de Llaves
-            </label>
-            <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={checklist.juegoTriangulos}
-                onChange={e => setChecklist({ ...checklist, juegoTriangulos: e.target.checked })}
-                className="w-4 h-4 text-sky-600 rounded"
-              /> Triángulos
-            </label>
-            <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={checklist.chalecoReflectante}
-                onChange={e => setChecklist({ ...checklist, chalecoReflectante: e.target.checked })}
-                className="w-4 h-4 text-sky-600 rounded"
-              /> Chaleco Reflectante
-            </label>
-            <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={checklist.exteriorLimpioSinDano}
-                onChange={e => setChecklist({ ...checklist, exteriorLimpioSinDano: e.target.checked })}
-                className="w-4 h-4 text-sky-600 rounded"
-              /> Exterior Limpio y sin Daño
-            </label>
+          <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+            {[
+              { key: 'gataElevadora', label: 'Gata Elevadora' },
+              { key: 'juegoLlaves', label: 'Juego de Llaves' },
+              { key: 'juegoTriangulos', label: 'Triángulos' },
+              { key: 'chalecoReflectante', label: 'Chaleco Reflectante' },
+              { key: 'exteriorLimpioSinDano', label: 'Exterior Limpio' },
+            ].map((item) => (
+              <label
+                key={item.key}
+                className="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/50 dark:bg-slate-800/40 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer hover:bg-slate-100/70 dark:hover:bg-slate-800 transition-colors"
+              >
+                <input
+                  type="checkbox"
+                  checked={Boolean((checklist as any)[item.key])}
+                  onChange={e => setChecklist({ ...checklist, [item.key]: e.target.checked })}
+                  className="w-4 h-4 accent-sky-600 rounded"
+                />
+                <span>{item.label}</span>
+              </label>
+            ))}
           </div>
-        </div>
+        </section>
 
-        {/* Sección: Firmas y Observaciones (Doble Validación Saliente y Entrante) */}
-        <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
-          <h3 className="text-base font-bold text-slate-800 flex items-center gap-2 mb-4">
-            <CheckCircle className="w-5 h-5 text-emerald-600" />
+        {/* 6. Validación Formal y Firmas Digitales */}
+        <section className="clinical-card rounded-2xl p-6">
+          <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2 mb-4">
+            <CheckCircle className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
             6. Validación Formal y Firmas Digitales de Ambos Conductores
           </h3>
 
@@ -754,13 +739,13 @@ export const FormularioConductorView: React.FC = () => {
             {/* Conductor Saliente */}
             <div className="space-y-3">
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                   Conductor que Entrega el Turno (Saliente)
                 </label>
                 <select
                   value={nombreSaliente}
                   onChange={e => handleSalienteSelect(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-white"
+                  className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-semibold bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
                 >
                   <option value="">Seleccione conductor saliente...</option>
                   {conductores.map(c => (
@@ -773,22 +758,22 @@ export const FormularioConductorView: React.FC = () => {
                   )}
                 </select>
                 {conductores.length === 0 && (
-                  <div className="mt-2 space-y-1.5 p-2.5 bg-slate-50 border border-slate-200 rounded-xl">
-                    <label className="block text-[11px] font-semibold text-slate-600">O ingrese nombre y RUT manualmente:</label>
+                  <div className="mt-2 space-y-1.5 p-2.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl">
+                    <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">O ingrese nombre y RUT manualmente:</label>
                     <div className="grid grid-cols-2 gap-2">
                       <input
                         type="text"
                         placeholder="Nombre completo"
                         value={nombreSaliente}
                         onChange={e => setNombreSaliente(e.target.value)}
-                        className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold"
+                        className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-xs font-semibold"
                       />
                       <input
                         type="text"
                         placeholder="RUT (ej: 12.345.678-9)"
                         value={rutSaliente}
                         onChange={e => setRutSaliente(e.target.value)}
-                        className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-mono"
+                        className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-xs font-mono"
                       />
                     </div>
                   </div>
@@ -796,13 +781,13 @@ export const FormularioConductorView: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-600 mb-1">Observaciones Turno Saliente</label>
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Observaciones Turno Saliente</label>
                 <textarea
                   rows={2}
                   value={obsSaliente}
                   onChange={e => setObsSaliente(e.target.value)}
                   placeholder="Detallar cualquier observación mecánica, novedades de ruta o carrocería..."
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 text-xs"
                 />
               </div>
 
@@ -818,13 +803,13 @@ export const FormularioConductorView: React.FC = () => {
             {/* Conductor Entrante */}
             <div className="space-y-3">
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                   Conductor que Recibe el Turno (Entrante)
                 </label>
                 <select
                   value={nombreEntrante}
                   onChange={e => handleEntranteSelect(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-white"
+                  className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-semibold bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
                 >
                   <option value="">Seleccione conductor entrante...</option>
                   {conductores.map(c => (
@@ -837,22 +822,22 @@ export const FormularioConductorView: React.FC = () => {
                   )}
                 </select>
                 {conductores.length === 0 && (
-                  <div className="mt-2 space-y-1.5 p-2.5 bg-slate-50 border border-slate-200 rounded-xl">
-                    <label className="block text-[11px] font-semibold text-slate-600">O ingrese nombre y RUT manualmente:</label>
+                  <div className="mt-2 space-y-1.5 p-2.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl">
+                    <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">O ingrese nombre y RUT manualmente:</label>
                     <div className="grid grid-cols-2 gap-2">
                       <input
                         type="text"
                         placeholder="Nombre completo"
                         value={nombreEntrante}
                         onChange={e => setNombreEntrante(e.target.value)}
-                        className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold"
+                        className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-xs font-semibold"
                       />
                       <input
                         type="text"
                         placeholder="RUT (ej: 12.345.678-9)"
                         value={rutEntrante}
                         onChange={e => setRutEntrante(e.target.value)}
-                        className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-mono"
+                        className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-xs font-mono"
                       />
                     </div>
                   </div>
@@ -860,13 +845,13 @@ export const FormularioConductorView: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-600 mb-1">Observaciones Turno Entrante</label>
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Observaciones Turno Entrante</label>
                 <textarea
                   rows={2}
                   value={obsEntrante}
                   onChange={e => setObsEntrante(e.target.value)}
                   placeholder="Observaciones de recepción o conformidad..."
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 text-xs"
                 />
               </div>
 
@@ -879,14 +864,14 @@ export const FormularioConductorView: React.FC = () => {
               />
             </div>
           </div>
-        </div>
+        </section>
 
         {/* Submit Bar */}
-        <div className="flex items-center justify-end gap-4 pt-4">
+        <div className="flex items-center justify-end gap-4 pt-2">
           <button
             type="submit"
             disabled={isSubmitting}
-            className="flex items-center gap-2 px-8 py-3.5 bg-gradient-to-r from-sky-600 to-sky-700 hover:from-sky-700 hover:to-sky-800 text-white font-bold rounded-xl shadow-lg shadow-sky-600/25 transition-all text-sm disabled:opacity-50"
+            className="flex items-center gap-2 px-7 py-3.5 bg-sky-600 hover:bg-sky-700 dark:bg-sky-500 dark:hover:bg-sky-400 text-white dark:text-slate-950 font-bold rounded-xl shadow-lg shadow-sky-600/20 transition-all text-sm disabled:opacity-50"
           >
             <Check className="w-5 h-5" />
             <span>{isSubmitting ? "Registrando Entrega..." : "Registrar Entrega de Turno Conductor"}</span>

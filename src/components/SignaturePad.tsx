@@ -117,22 +117,24 @@ export const SignaturePad: React.FC<SignaturePadProps> = ({
   };
 
   return (
-    <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-      <div className="flex items-center justify-between mb-2">
+    <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700/80 p-4 shadow-sm transition-colors">
+      <div className="flex items-center justify-between mb-2.5">
         <div>
-          <span className="text-xs font-bold uppercase tracking-wider text-sky-700 bg-sky-50 px-2 py-0.5 rounded">
+          <span className="inline-block text-[11px] font-bold tracking-wide text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-500/15 border border-sky-200/70 dark:border-sky-500/30 px-2.5 py-0.5 rounded-full">
             {label}
           </span>
-          <p className="text-sm font-semibold text-slate-800 mt-1">
+          <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 mt-1.5">
             {funcionarioNombre || "Seleccionar funcionario"}
           </p>
-          <p className="text-xs text-slate-500">RUT: {funcionarioRut || "S/I"}</p>
+          <p className="text-xs font-mono text-slate-500 dark:text-slate-400">
+            RUT: {funcionarioRut || "S/I"}
+          </p>
         </div>
         {!disabled && (
           <button
             type="button"
             onClick={clear}
-            className="flex items-center gap-1 text-xs text-slate-500 hover:text-red-600 transition-colors px-2 py-1 rounded bg-slate-100 hover:bg-red-50"
+            className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 transition-colors px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-500/15 border border-slate-200 dark:border-slate-700"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             Limpiar
@@ -140,7 +142,8 @@ export const SignaturePad: React.FC<SignaturePadProps> = ({
         )}
       </div>
 
-      <div className="relative border-2 border-dashed border-slate-300 rounded-lg bg-slate-50 overflow-hidden h-32">
+      {/* Lienzo de firma oficial: siempre fondo blanco puro con tinta oscura para nitidez en PDF de Acreditación */}
+      <div className="relative border-2 border-dashed border-slate-300 dark:border-slate-600 rounded-lg bg-white overflow-hidden h-32 shadow-inner">
         <canvas
           ref={canvasRef}
           onMouseDown={startDrawing}
@@ -160,11 +163,11 @@ export const SignaturePad: React.FC<SignaturePadProps> = ({
         )}
       </div>
 
-      <div className="mt-2 flex items-center justify-between text-[11px] text-slate-400">
-        <span>Acreditación Institucional • Hospital de Villarrica</span>
+      <div className="mt-2 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+        <span>Hoja oficial blanca para PDF • Hospital de Villarrica</span>
         {hasSignature && (
-          <span className="flex items-center gap-1 text-emerald-600 font-medium">
-            <Check className="w-3 h-3" /> Firma capturada
+          <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-semibold">
+            <Check className="w-3.5 h-3.5" /> Firma capturada
           </span>
         )}
       </div>

@@ -41,12 +41,15 @@ export function generarPdfContingenciaConductor(): void {
   doc.rect(10, 42, 195.9, 14, 'S');
   
   // Cajas para rellenar
-  doc.text("Placa Patente: [                           ]", 14, 48);
-  doc.text("Fecha: [     /     / 202   ]", 75, 48);
-  doc.text("Turno:  (  ) Día (08:00 - 20:00)    (  ) Noche (20:00 - 08:00)", 125, 48);
+  doc.text("Placa Patente: [                           ]", 14, 47.5);
+  doc.text("Fecha: [     /     / 202   ]", 72, 47.5);
+  doc.text("Hora Registro: [     :     ] hrs", 132, 47.5);
   
-  doc.text("Móvil / Modelo: [                                           ]", 14, 53);
-  doc.text("Kilometraje Entrega: [                 ] km", 125, 53);
+  doc.text("Móvil / Modelo: [                                 ]", 14, 53);
+  doc.text("Km: [             ] km", 88, 53);
+  doc.setFontSize(7.5);
+  doc.text("Turno: ( ) Diurno 08-17  ( ) Día 08-20  ( ) Noche 20-08", 124, 53);
+  doc.setFontSize(8.5);
 
   // 2. Personal Conductor
   doc.setFont("helvetica", "bold");
@@ -256,12 +259,15 @@ export function generarPdfContingenciaTens(): void {
   doc.setDrawColor(203, 213, 225);
   doc.rect(10, 42, 195.9, 14, 'S');
   
-  doc.text("Placa Patente: [                           ]", 14, 48);
-  doc.text("Fecha: [     /     / 202   ]", 75, 48);
-  doc.text("Turno:  (  ) Día (08:00 - 20:00)    (  ) Noche (20:00 - 08:00)", 125, 48);
+  doc.text("Placa Patente: [                           ]", 14, 47.5);
+  doc.text("Fecha: [     /     / 202   ]", 72, 47.5);
+  doc.text("Hora Registro: [     :     ] hrs", 132, 47.5);
   
-  doc.text("Móvil SAMU / Básica: [                                      ]", 14, 53);
-  doc.text("Folio Sistema Asociado (si existe): [                   ]", 125, 53);
+  doc.text("Móvil SAMU / Básica: [                          ]", 14, 53);
+  doc.text("Folio: [             ]", 86, 53);
+  doc.setFontSize(7.5);
+  doc.text("Turno: ( ) Diurno 08-17  ( ) Día 08-20  ( ) Noche 20-08", 124, 53);
+  doc.setFontSize(8.5);
 
   // 2. Personal TENS
   doc.setFont("helvetica", "bold");
