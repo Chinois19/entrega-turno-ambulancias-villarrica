@@ -9,6 +9,7 @@ import { MantenedorMovilesView } from './views/MantenedorMovilesView';
 import { MantenedorUsuariosView } from './views/MantenedorUsuariosView';
 import { DashboardGestionView } from './views/DashboardGestionView';
 import { DocumentosContingenciaView } from './views/DocumentosContingenciaView';
+import { ManualAndFlowPanel } from './views/ManualAndFlowPanel';
 import { ChangePasswordModal } from './components/ChangePasswordModal';
 import {
   Ambulance,
@@ -24,6 +25,7 @@ import {
   KeyRound,
   Sun,
   Moon,
+  BookOpen,
 } from 'lucide-react';
 
 export function App() {
@@ -67,9 +69,10 @@ export function App() {
   const canSeeConductor = hasRole(['conductor', 'calidad', 'transporte', 'admin']);
   const canSeeTens = hasRole(['tens', 'calidad', 'transporte', 'admin']);
   const canSeeGestion = hasRole(['calidad', 'transporte', 'admin']);
+  const canSeeManual = hasRole(['admin', 'calidad']);
 
   const navBtnClass = (isActive: boolean, activeBg: string) =>
-    `flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-[11px] font-bold transition-all whitespace-nowrap ${isActive
+    `flex items-center gap-1.5 px-2 py-2 rounded-xl text-[11px] font-bold transition-all whitespace-nowrap ${isActive
       ? `${activeBg} text-white shadow-sm`
       : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/80'
     }`;
@@ -173,7 +176,7 @@ export function App() {
             <button
               type="button"
               onClick={() => setActiveTab('contingencia')}
-              className={`flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-[11px] font-bold transition-all whitespace-nowrap ${currentTab === 'contingencia'
+              className={`flex items-center gap-1.5 px-2 py-2 rounded-xl text-[11px] font-bold transition-all whitespace-nowrap ${currentTab === 'contingencia'
                   ? 'bg-amber-600 text-white shadow-sm'
                   : 'text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-500/15'
                 }`}
@@ -181,6 +184,19 @@ export function App() {
               <FileDown className="w-3.5 h-3.5 flex-shrink-0" />
               <span>Contingencia</span>
             </button>
+
+            {/* Manual de Usuario y Flujos: Exclusivo para Administrador y Oficina de Calidad */}
+            {canSeeManual && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('manual')}
+                className={navBtnClass(currentTab === 'manual', 'bg-slate-900 dark:bg-sky-500 dark:text-slate-950')}
+                title="Manual Operativo y Flujograma (Exclusivo Administración y Calidad)"
+              >
+                <BookOpen className="w-3.5 h-3.5 flex-shrink-0" />
+                <span>Manual & Flujos</span>
+              </button>
+            )}
           </nav>
 
           {/* Theme Toggle, User profile & Logout */}
@@ -333,12 +349,24 @@ export function App() {
               <FileDown className="w-4 h-4" />
               <span>Documentos Contingencia</span>
             </button>
+
+            {canSeeManual && (
+              <button
+                type="button"
+                onClick={() => { setActiveTab('manual'); setMobileMenuOpen(false); }}
+                className={`w-full flex items-center gap-2 p-2.5 rounded-xl text-xs font-bold ${currentTab === 'manual' ? 'bg-slate-900 dark:bg-sky-500 text-white dark:text-slate-950' : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  }`}
+              >
+                <BookOpen className="w-4 h-4" />
+                <span>Manual & Flujos</span>
+              </button>
+            )}
           </div>
         )}
       </header>
 
       {/* Main Content Area */}
-      <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8">
+      <main className={`flex-1 w-full mx-auto p-4 sm:p-6 lg:p-8 ${currentTab === 'manual' ? 'max-w-[1520px]' : 'max-w-7xl'}`}>
         {currentTab === 'conductor' && canSeeConductor && <FormularioConductorView />}
         {currentTab === 'tens' && canSeeTens && <FormularioTensView />}
         {currentTab === 'dashboard' && canSeeGestion && <DashboardGestionView />}
@@ -346,6 +374,7 @@ export function App() {
         {currentTab === 'moviles' && canSeeGestion && <MantenedorMovilesView />}
         {currentTab === 'usuarios' && canSeeGestion && <MantenedorUsuariosView />}
         {currentTab === 'contingencia' && <DocumentosContingenciaView />}
+        {currentTab === 'manual' && canSeeManual && <ManualAndFlowPanel />}
       </main>
 
       {/* Footer */}
