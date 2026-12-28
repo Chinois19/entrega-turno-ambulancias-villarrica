@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { Novedad, EstadoNovedad } from '../types';
 import { subscribeNovedades, saveNovedad, addAccionNovedad, deleteNovedad } from '../firebase/firestoreService';
+import { formatProperName } from '../utils/authUtils';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -267,7 +268,7 @@ export const GestionNovedadesView: React.FC = () => {
                 <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2">{nov.descripcion}</p>
 
                 <div className="flex items-center gap-4 text-[11px] text-slate-500 dark:text-slate-400 pt-1 flex-wrap">
-                  <span>Reportado por: <strong className="text-slate-700 dark:text-slate-200">{nov.reportadoPor || 'Sistema'}</strong></span>
+                  <span>Reportado por: <strong className="text-slate-700 dark:text-slate-200">{formatProperName(nov.reportadoPor) || 'SISTEMA'}</strong></span>
                   <span className="tabular-nums">
                     Fecha: {nov.reportadoEn ? new Date(nov.reportadoEn).toLocaleString('es-CL') : 'Sin fecha'}
                   </span>
@@ -331,7 +332,7 @@ export const GestionNovedadesView: React.FC = () => {
 
             <div className="bg-slate-50 dark:bg-slate-800/60 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-200 mb-4 space-y-1">
               <p><strong>Descripción:</strong> {novedadSeleccionada.descripcion}</p>
-              <p><strong>Reportó:</strong> {novedadSeleccionada.reportadoPor} ({new Date(novedadSeleccionada.reportadoEn).toLocaleString('es-CL')})</p>
+              <p><strong>Reportó:</strong> {formatProperName(novedadSeleccionada.reportadoPor)} ({new Date(novedadSeleccionada.reportadoEn).toLocaleString('es-CL')})</p>
               <p><strong>Turno Folio:</strong> <span className="font-mono">{novedadSeleccionada.folioTurno}</span></p>
             </div>
 

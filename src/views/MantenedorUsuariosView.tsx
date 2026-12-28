@@ -11,11 +11,12 @@ import {
   reactivarCuentaUsuario, 
   verificarRutBloqueado 
 } from '../firebase/firestoreService';
-import { 
-  validateRut, 
-  formatRut, 
+import {
+  validateRut,
+  formatRut,
   rutToAuthEmail,
   formatProperName,
+  toUpperNameInput,
   validateFullNameWords,
   sha256Hash,
   encryptPassword,
@@ -943,7 +944,7 @@ export const MantenedorUsuariosView: React.FC = () => {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Nombre Completo</label>
-                    <input type="text" required value={editNombre} onChange={e => setEditNombre(e.target.value)} placeholder="Ej: Aldo Balladares González" className={`${fieldCls} font-semibold`} />
+                    <input type="text" required value={editNombre} onChange={e => setEditNombre(toUpperNameInput(e.target.value))} placeholder="EJ: ALDO BALLADARES GONZÁLEZ" className={`${fieldCls} font-semibold uppercase`} />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">RUN / RUT</label>
@@ -1138,7 +1139,7 @@ export const MantenedorUsuariosView: React.FC = () => {
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     Nombre Completo <span className="text-slate-400 font-normal">(al menos un nombre y dos apellidos)</span>
                   </label>
-                  <input type="text" required value={nombre} onChange={e => setNombre(e.target.value)} placeholder="Ej: Marcelo Poblete Vega" className={`${fieldCls} font-semibold`} />
+                  <input type="text" required value={nombre} onChange={e => setNombre(toUpperNameInput(e.target.value))} placeholder="EJ: MARCELO POBLETE VEGA" className={`${fieldCls} font-semibold uppercase`} />
                 </div>
 
                 <div>

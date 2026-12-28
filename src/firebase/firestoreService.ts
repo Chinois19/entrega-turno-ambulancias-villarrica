@@ -24,6 +24,14 @@ import {
 import { db, storage } from "./config";
 import { AppUser, Ambulancia, TurnoEntrega, Novedad } from "../types";
 import { AMBULANCIAS_INICIALES } from "../data/seedData";
+import { formatProperName } from "../utils/authUtils";
+
+function normalizeUserProfile(raw: AppUser): AppUser {
+  return {
+    ...raw,
+    nombre: formatProperName(raw.nombre),
+  };
+}
 
 // ─── Type guard ───────────────────────────────────────────────────────────────
 function isNonEmpty(val: unknown): boolean {
@@ -63,7 +71,7 @@ export async function seedAmbulanciasIfEmpty(): Promise<void> {
  */
 export async function getUsuarios(): Promise<AppUser[]> {
   const snap = await getDocs(collection(db, "usuarios"));
-  return snap.docs.map((d) => d.data() as AppUser);
+  return snap.docs.map((d) => normalizeUserProfile({ ...d.data(), id: d.id } as AppUser));
 }
 
 /**
@@ -72,7 +80,7 @@ export async function getUsuarios(): Promise<AppUser[]> {
 export async function getUsuarioByUid(uid: string): Promise<AppUser | null> {
   const snap = await getDoc(doc(db, "usuarios", uid));
   if (!snap.exists()) return null;
-  return snap.data() as AppUser;
+  return normalizeUserProfile({ ...snap.data(), id: snap.id } as AppUser);
 }
 
 /**
@@ -82,7 +90,7 @@ export async function getUsuarioByEmail(email: string): Promise<AppUser | null> 
   const q = query(collection(db, "usuarios"), where("email", "==", email.toLowerCase()));
   const snap = await getDocs(q);
   if (snap.empty) return null;
-  return snap.docs[0].data() as AppUser;
+  return normalizeUserProfile({ ...snap.docs[0].data(), id: snap.docs[0].id } as AppUser);
 }
 
 /**
@@ -90,9 +98,10 @@ export async function getUsuarioByEmail(email: string): Promise<AppUser | null> 
  * ID must be the Firebase Auth UID.
  */
 export async function saveUsuario(usuario: AppUser): Promise<void> {
+  const normalized = normalizeUserProfile(usuario);
   // Clean undefined fields to prevent Firestore errors
   const cleanData: Record<string, any> = {};
-  Object.entries(usuario).forEach(([k, v]) => {
+  Object.entries(normalized).forEach(([k, v]) => {
     if (v !== undefined) {
       cleanData[k] = v;
     }
@@ -124,7 +133,9 @@ export async function migrateUsuarioUid(oldUid: string, newProfile: AppUser): Pr
 export function subscribeUsuarios(callback: (usuarios: AppUser[]) => void): () => void {
   const q = query(collection(db, "usuarios"), orderBy("nombre"));
   return onSnapshot(q, (snap) => {
-    const list = snap.docs.map((d) => ({ ...d.data(), id: d.id } as AppUser));
+    const list = snap.docs
+      .map((d) => normalizeUserProfile({ ...d.data(), id: d.id } as AppUser))
+      .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
     callback(list);
   });
 }

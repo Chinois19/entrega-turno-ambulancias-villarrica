@@ -127,8 +127,8 @@ export const SignaturePad: React.FC<SignaturePadProps> = ({
           <span className="inline-block text-[11px] font-bold tracking-wide text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-500/15 border border-sky-200/70 dark:border-sky-500/30 px-2.5 py-0.5 rounded-full">
             {label}
           </span>
-          <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 mt-1.5">
-            {funcionarioNombre || "Seleccionar funcionario"}
+          <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 mt-1.5 uppercase">
+            {funcionarioNombre ? funcionarioNombre.toLocaleUpperCase('es-CL') : "Seleccionar funcionario"}
           </p>
           <p className="text-xs font-mono text-slate-500 dark:text-slate-400">
             RUT: {funcionarioRut || "S/I"}

@@ -13,6 +13,7 @@ import {
 import { SignaturePad } from '../components/SignaturePad';
 import { ShiftSelector } from '../components/ShiftSelector';
 import { isoToLocalDateTimeInput, localDateTimeInputToIso } from '../utils/shiftUtils';
+import { formatProperName, toUpperNameInput } from '../utils/authUtils';
 import {
   HeartPulse,
   CheckCircle,
@@ -75,7 +76,7 @@ export const FormularioTensView: React.FC<FormularioTensViewProps> = ({
 
   // TENS Saliente y Entrante
   const [nombreSaliente, setNombreSaliente] = useState(
-    turnoAEditar ? turnoAEditar.tensSaliente?.nombre || '' : currentUser?.nombre || ''
+    formatProperName(turnoAEditar ? turnoAEditar.tensSaliente?.nombre : currentUser?.nombre)
   );
   const [rutSaliente, setRutSaliente] = useState(
     turnoAEditar ? turnoAEditar.tensSaliente?.rut || '' : currentUser?.rut || ''
@@ -85,7 +86,9 @@ export const FormularioTensView: React.FC<FormularioTensViewProps> = ({
   );
   const [obsSaliente, setObsSaliente] = useState(turnoAEditar?.observacionesTensSaliente || '');
 
-  const [nombreEntrante, setNombreEntrante] = useState(turnoAEditar?.tensEntrante?.nombre || '');
+  const [nombreEntrante, setNombreEntrante] = useState(
+    formatProperName(turnoAEditar?.tensEntrante?.nombre)
+  );
   const [rutEntrante, setRutEntrante] = useState(turnoAEditar?.tensEntrante?.rut || '');
   const [firmaEntrante, setFirmaEntrante] = useState(
     turnoAEditar?.tensEntrante?.firmaDataUrl || turnoAEditar?.tensEntrante?.firmaUrl || ''
@@ -120,7 +123,8 @@ export const FormularioTensView: React.FC<FormularioTensViewProps> = ({
     const users = await getUsuarios();
     const list = users
       .filter(u => u.rol === 'tens' && u.activo && !u.eliminado)
-      .map(u => ({ rut: u.rut, nombre: u.nombre }));
+      .map(u => ({ rut: u.rut, nombre: formatProperName(u.nombre) }))
+      .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
     setTensList(list);
   };
 
@@ -770,8 +774,8 @@ export const FormularioTensView: React.FC<FormularioTensViewProps> = ({
                         type="text"
                         placeholder="Nombre completo TENS"
                         value={nombreSaliente}
-                        onChange={e => setNombreSaliente(e.target.value)}
-                        className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-xs font-semibold"
+                        onChange={e => setNombreSaliente(toUpperNameInput(e.target.value))}
+                        className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-xs font-semibold uppercase"
                       />
                       <input
                         type="text"
@@ -837,8 +841,8 @@ export const FormularioTensView: React.FC<FormularioTensViewProps> = ({
                         type="text"
                         placeholder="Nombre completo TENS"
                         value={nombreEntrante}
-                        onChange={e => setNombreEntrante(e.target.value)}
-                        className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-xs font-semibold"
+                        onChange={e => setNombreEntrante(toUpperNameInput(e.target.value))}
+                        className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-xs font-semibold uppercase"
                       />
                       <input
                         type="text"

@@ -17,6 +17,7 @@ import {
   getShiftBadgeClasses,
   getShiftMetadata
 } from '../utils/shiftUtils';
+import { formatProperName } from '../utils/authUtils';
 import {
   BarChart3,
   Clock,
@@ -234,8 +235,8 @@ export const DashboardGestionView: React.FC = () => {
       doc.text("1. REVISIÓN TÉCNICO-MECÁNICA Y OPERACIONAL (CONDUCTORES)", 14, 57);
       doc.setFont("helvetica", "normal");
       doc.setFontSize(9);
-      doc.text(`• Conductor Saliente: ${t.conductorSaliente?.nombre || 'Pendiente'} (${t.conductorSaliente?.rut || 'S/I'})`, 14, 64);
-      doc.text(`• Conductor Entrante: ${t.conductorEntrante?.nombre || 'Pendiente'} (${t.conductorEntrante?.rut || 'S/I'})`, 14, 70);
+      doc.text(`• Conductor Saliente: ${formatProperName(t.conductorSaliente?.nombre) || 'Pendiente'} (${t.conductorSaliente?.rut || 'S/I'})`, 14, 64);
+      doc.text(`• Conductor Entrante: ${formatProperName(t.conductorEntrante?.nombre) || 'Pendiente'} (${t.conductorEntrante?.rut || 'S/I'})`, 14, 70);
 
       if (t.checklistConductor) {
         const c = t.checklistConductor;
@@ -255,8 +256,8 @@ export const DashboardGestionView: React.FC = () => {
       doc.text("2. REVISIÓN DE CABINA SANITARIA Y FIJACIONES (TENS)", 14, 109);
       doc.setFont("helvetica", "normal");
       doc.setFontSize(9);
-      doc.text(`• TENS Saliente: ${t.tensSaliente?.nombre || 'Pendiente'} (${t.tensSaliente?.rut || 'S/I'})`, 14, 116);
-      doc.text(`• TENS Entrante: ${t.tensEntrante?.nombre || 'Pendiente'} (${t.tensEntrante?.rut || 'S/I'})`, 14, 122);
+      doc.text(`• TENS Saliente: ${formatProperName(t.tensSaliente?.nombre) || 'Pendiente'} (${t.tensSaliente?.rut || 'S/I'})`, 14, 116);
+      doc.text(`• TENS Entrante: ${formatProperName(t.tensEntrante?.nombre) || 'Pendiente'} (${t.tensEntrante?.rut || 'S/I'})`, 14, 122);
 
       if (t.checklistTens) {
         const tens = t.checklistTens;
@@ -333,7 +334,7 @@ export const DashboardGestionView: React.FC = () => {
         doc.setFont("helvetica", "bold");
         doc.setFontSize(7.5);
         doc.setTextColor(30, 41, 59);
-        doc.text(sig?.nombre ? sig.nombre.slice(0, 38) : "Pendiente", x + 3, y + 36);
+        doc.text(sig?.nombre ? formatProperName(sig.nombre).slice(0, 38) : "Pendiente", x + 3, y + 36);
 
         doc.setFont("helvetica", "normal");
         doc.setFontSize(7);
@@ -684,7 +685,7 @@ export const DashboardGestionView: React.FC = () => {
                           >
                             {t.conductorSaliente ? (
                               <span className="text-emerald-800 dark:text-emerald-300 font-bold group-hover:underline flex items-center gap-1">
-                                {t.conductorSaliente.nombre}
+                                {formatProperName(t.conductorSaliente.nombre)}
                                 <Edit2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400 opacity-60 group-hover:opacity-100" />
                               </span>
                             ) : (
@@ -696,7 +697,7 @@ export const DashboardGestionView: React.FC = () => {
                           </button>
                         ) : (
                           t.conductorSaliente ? (
-                            <span className="text-emerald-700 dark:text-emerald-300 font-semibold">{t.conductorSaliente.nombre}</span>
+                            <span className="text-emerald-700 dark:text-emerald-300 font-semibold">{formatProperName(t.conductorSaliente.nombre)}</span>
                           ) : (
                             <span className="text-amber-600 dark:text-amber-400 italic">Pendiente</span>
                           )
@@ -712,7 +713,7 @@ export const DashboardGestionView: React.FC = () => {
                           >
                             {t.tensSaliente ? (
                               <span className="text-teal-800 dark:text-teal-300 font-bold group-hover:underline flex items-center gap-1">
-                                {t.tensSaliente.nombre}
+                                {formatProperName(t.tensSaliente.nombre)}
                                 <Edit2 className="w-3 h-3 text-teal-600 dark:text-teal-400 opacity-60 group-hover:opacity-100" />
                               </span>
                             ) : (
@@ -724,7 +725,7 @@ export const DashboardGestionView: React.FC = () => {
                           </button>
                         ) : (
                           t.tensSaliente ? (
-                            <span className="text-teal-700 dark:text-teal-300 font-semibold">{t.tensSaliente.nombre}</span>
+                            <span className="text-teal-700 dark:text-teal-300 font-semibold">{formatProperName(t.tensSaliente.nombre)}</span>
                           ) : (
                             <span className="text-amber-600 dark:text-amber-400 italic">Pendiente</span>
                           )

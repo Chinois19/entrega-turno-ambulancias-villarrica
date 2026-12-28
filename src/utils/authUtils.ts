@@ -152,29 +152,23 @@ export function formatRut(rut: string): string {
 
 /**
  * Normalizes a person's full name to Proper Case (Capitalize first letter of each word).
- * Handles prepositions/particles in Spanish (de, del, la, las, los, y) appropriately unless first word.
- * Also trims consecutive whitespaces.
- * Example: "aldo balladares gonzales" -> "Aldo Balladares Gonzales"
- * Example: "MARIA DE LOS ANGELES PEREZ SOTO" -> "María de los Ángeles Pérez Soto"
+ * Normalizes full names to institutional UPPERCASE (preserving Spanish accents/Ñ)
+ * and trims consecutive whitespaces.
+ * Example: "alejandro Santander" -> "ALEJANDRO SANTANDER"
+ * Example: "Aldo Balladares González" -> "ALDO BALLADARES GONZÁLEZ"
  */
-export function formatProperName(rawName: string): string {
+export function formatProperName(rawName?: string): string {
   if (!rawName) return '';
   const trimmed = rawName.trim().replace(/\s+/g, ' ');
   if (!trimmed) return '';
+  return trimmed.toLocaleUpperCase('es-CL');
+}
 
-  const lowercaseWords = new Set(['de', 'del', 'la', 'las', 'los', 'y', 'e', 'san']);
-
-  return trimmed
-    .split(' ')
-    .map((word, index) => {
-      const lower = word.toLowerCase();
-      // Keep lowercase particles only if not the very first word
-      if (index > 0 && lowercaseWords.has(lower)) {
-        return lower;
-      }
-      return lower.charAt(0).toUpperCase() + lower.slice(1);
-    })
-    .join(' ');
+/**
+ * Live-typing uppercase transform that preserves trailing spaces while the user types.
+ */
+export function toUpperNameInput(rawValue: string): string {
+  return (rawValue || '').toLocaleUpperCase('es-CL');
 }
 
 /**

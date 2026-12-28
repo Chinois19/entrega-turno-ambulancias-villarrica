@@ -13,6 +13,7 @@ import {
 import { SignaturePad } from '../components/SignaturePad';
 import { ShiftSelector } from '../components/ShiftSelector';
 import { isoToLocalDateTimeInput, localDateTimeInputToIso } from '../utils/shiftUtils';
+import { formatProperName, toUpperNameInput } from '../utils/authUtils';
 import {
   CheckCircle,
   FileText,
@@ -92,7 +93,7 @@ export const FormularioConductorView: React.FC<FormularioConductorViewProps> = (
     turnoAEditar ? turnoAEditar.conductorSaliente?.rut || '' : currentUser?.rut || ''
   );
   const [nombreSaliente, setNombreSaliente] = useState(
-    turnoAEditar ? turnoAEditar.conductorSaliente?.nombre || '' : currentUser?.nombre || ''
+    formatProperName(turnoAEditar ? turnoAEditar.conductorSaliente?.nombre : currentUser?.nombre)
   );
   const [firmaSaliente, setFirmaSaliente] = useState(
     turnoAEditar?.conductorSaliente?.firmaDataUrl || turnoAEditar?.conductorSaliente?.firmaUrl || ''
@@ -103,7 +104,7 @@ export const FormularioConductorView: React.FC<FormularioConductorViewProps> = (
 
   const [rutEntrante, setRutEntrante] = useState(turnoAEditar?.conductorEntrante?.rut || '');
   const [nombreEntrante, setNombreEntrante] = useState(
-    turnoAEditar?.conductorEntrante?.nombre || ''
+    formatProperName(turnoAEditar?.conductorEntrante?.nombre)
   );
   const [firmaEntrante, setFirmaEntrante] = useState(
     turnoAEditar?.conductorEntrante?.firmaDataUrl || turnoAEditar?.conductorEntrante?.firmaUrl || ''
@@ -140,7 +141,8 @@ export const FormularioConductorView: React.FC<FormularioConductorViewProps> = (
     const users = await getUsuarios();
     const condList = users
       .filter(u => u.rol === 'conductor' && u.activo && !u.eliminado)
-      .map(u => ({ rut: u.rut, nombre: u.nombre }));
+      .map(u => ({ rut: u.rut, nombre: formatProperName(u.nombre) }))
+      .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
     setConductores(condList);
   };
 
@@ -930,8 +932,8 @@ export const FormularioConductorView: React.FC<FormularioConductorViewProps> = (
                         type="text"
                         placeholder="Nombre completo"
                         value={nombreSaliente}
-                        onChange={e => setNombreSaliente(e.target.value)}
-                        className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-xs font-semibold"
+                        onChange={e => setNombreSaliente(toUpperNameInput(e.target.value))}
+                        className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-xs font-semibold uppercase"
                       />
                       <input
                         type="text"
@@ -997,8 +999,8 @@ export const FormularioConductorView: React.FC<FormularioConductorViewProps> = (
                         type="text"
                         placeholder="Nombre completo"
                         value={nombreEntrante}
-                        onChange={e => setNombreEntrante(e.target.value)}
-                        className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-xs font-semibold"
+                        onChange={e => setNombreEntrante(toUpperNameInput(e.target.value))}
+                        className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-xs font-semibold uppercase"
                       />
                       <input
                         type="text"

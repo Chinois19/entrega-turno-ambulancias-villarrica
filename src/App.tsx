@@ -186,7 +186,7 @@ export function App() {
           {/* Theme Toggle, User profile & Logout */}
           <div className="flex items-center gap-2 flex-shrink-0">
             <div className="hidden xl:block text-right space-y-0.5 py-0.5 pr-1">
-              <span className="block text-xs font-bold text-slate-900 dark:text-slate-100 leading-tight whitespace-nowrap">
+              <span className="block text-xs font-bold text-slate-900 dark:text-slate-100 leading-tight whitespace-nowrap uppercase">
                 {currentUser.nombre}
               </span>
               <span className="block text-[10px] font-medium text-sky-700 dark:text-sky-400 capitalize leading-tight whitespace-nowrap">
@@ -252,7 +252,7 @@ export function App() {
           <div className="lg:hidden bg-white dark:bg-[#0b1222] border-t border-slate-200 dark:border-slate-800 p-4 space-y-2 shadow-lg">
             <div className="pb-2.5 mb-2 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
               <span>
-                Conectado como: <strong className="text-slate-900 dark:text-white">{currentUser.nombre}</strong> ({currentUser.rol})
+                Conectado como: <strong className="text-slate-900 dark:text-white uppercase">{currentUser.nombre}</strong> ({currentUser.rol})
               </span>
             </div>
 
