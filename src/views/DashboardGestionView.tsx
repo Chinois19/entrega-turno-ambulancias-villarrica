@@ -648,34 +648,6 @@ export const DashboardGestionView: React.FC = () => {
         </div>
       </div>
 
-      {/* Alerta de Turnos Pendientes */}
-      {turnosPendientes.length > 0 && (
-        <div className="bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 rounded-2xl p-5">
-          <div className="flex items-center gap-2 text-amber-900 dark:text-amber-200 font-bold text-sm mb-3">
-            <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400" />
-            <span>Atención: Hay {turnosPendientes.length} entrega(s) de turno pendientes de completar</span>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-            {turnosPendientes.map(tp => (
-              <div key={tp.id} className="bg-white dark:bg-slate-900 p-3 rounded-xl border border-amber-200/80 dark:border-amber-500/25 text-xs space-y-1">
-                <div className="flex justify-between font-bold text-slate-900 dark:text-slate-100">
-                  <span className="font-mono">{tp.patente}</span>
-                  <span className="text-amber-700 dark:text-amber-300">
-                    {tp.estado === 'pendiente_tens' ? 'Falta TENS' : 'Falta Conductor'}
-                  </span>
-                </div>
-                <p className="text-slate-500 dark:text-slate-400 text-[11px]">
-                  {tp.creadoPor} • {new Date(tp.fecha).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' })} hrs
-                </p>
-                <span className={`inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full border ${getShiftBadgeClasses(tp.turnoTipo)}`}>
-                  {tp.turnoTipo}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
       {/* Historial General de Turnos y Exportación */}
       <div className="clinical-card rounded-2xl p-6 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
