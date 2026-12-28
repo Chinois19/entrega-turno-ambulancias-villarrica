@@ -243,7 +243,7 @@ export const MantenedorUsuariosView: React.FC = () => {
     }
 
     if (!validateRut(rut)) {
-      setErrorMsg('El RUN ingresado no es válido (Verificación Módulo 11).');
+      setErrorMsg('El RUN ingresado no es válido. Verifique los dígitos y el dígito verificador.');
       return;
     }
 
@@ -634,7 +634,7 @@ export const MantenedorUsuariosView: React.FC = () => {
           </div>
           <h2 className="text-2xl font-extrabold tracking-tight">Administración de Usuarios y Cuentas</h2>
           <p className="text-sm text-indigo-200/80 mt-1">
-            Gestión oficial para Encargada de Transporte y Administración con resguardo criptográfico AES-256
+            Gestión oficial de nómina y accesos para Transporte y Administración
           </p>
         </div>
         <button
@@ -714,7 +714,7 @@ export const MantenedorUsuariosView: React.FC = () => {
               <tr>
                 <th className="py-3 px-4">Funcionario</th>
                 <th className="py-3 px-4">RUN</th>
-                <th className="py-3 px-4">Contraseña Activa (AES-256)</th>
+                <th className="py-3 px-4">Contraseña de Acceso</th>
                 <th className="py-3 px-4">Correo</th>
                 <th className="py-3 px-4">Rol Asignado</th>
                 <th className="py-3 px-4">Estado</th>
@@ -1084,7 +1084,7 @@ export const MantenedorUsuariosView: React.FC = () => {
                   {editResetPassword && (
                     <div className="p-3 bg-indigo-50/70 dark:bg-indigo-500/10 rounded-xl border border-indigo-200 dark:border-indigo-500/30 space-y-2">
                       <p className="text-[11px] text-indigo-900 dark:text-indigo-200">
-                        La contraseña se aplicará de inmediato y quedará resguardada con encriptación AES-256 en <code className="font-mono font-bold">usuarios</code>.
+                        La contraseña se aplicará de inmediato y quedará protegida de forma segura en el sistema.
                       </p>
                       <input
                         type="text"
@@ -1345,7 +1345,7 @@ export const MantenedorUsuariosView: React.FC = () => {
                 </div>
 
                 <div className="p-3 bg-indigo-50/70 dark:bg-indigo-500/10 rounded-xl border border-indigo-200 dark:border-indigo-500/30 text-[11px] text-indigo-900 dark:text-indigo-200">
-                  La contraseña quedará activa de inmediato y almacenada con <strong>encriptación AES-256</strong> en <code className="font-mono font-bold">usuarios</code>, visible en tiempo real para Administración y Jefe de Transporte.
+                  La contraseña quedará activa de inmediato y disponible de forma segura para Administración y Jefatura de Transporte.
                 </div>
 
                 <div className="flex items-center justify-end gap-2 pt-2">

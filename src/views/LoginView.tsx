@@ -302,7 +302,7 @@ export const LoginView: React.FC = () => {
             <div className="flex items-start gap-2 text-[11px] text-slate-500 dark:text-slate-400">
               <Wifi className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 flex-shrink-0 mt-0.5" />
               <span>
-                Autenticación segura vía <strong className="text-slate-700 dark:text-slate-200">Firebase Auth</strong> con soporte offline para red inestable en ambulancias.
+                Acceso protegido para funcionarios del <strong className="text-slate-700 dark:text-slate-200">Hospital de Villarrica</strong>, con respaldo ante señal inestable en ruta.
               </span>
             </div>
           </div>

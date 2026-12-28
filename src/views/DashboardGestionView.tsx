@@ -568,14 +568,14 @@ export const DashboardGestionView: React.FC = () => {
             Supervisión transversal de entregas, trazabilidad por franja horaria y expedientes de acreditación
           </p>
         </div>
-        <div className="flex flex-col items-start md:items-end gap-2">
-          <div className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border ${
-            online ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/30' : 'bg-amber-500/20 text-amber-300 border-amber-400/30'
-          }`}>
-            <Radio className="w-3.5 h-3.5" />
-            {online ? 'Tiempo Real · Firestore' : 'Modo Offline · Cache local'}
+        {!online && (
+          <div className="flex flex-col items-start md:items-end gap-2">
+            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border bg-amber-500/20 text-amber-300 border-amber-400/30">
+              <Radio className="w-3.5 h-3.5" />
+              Sin conexión a internet
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       {/* KPI Cards */}
