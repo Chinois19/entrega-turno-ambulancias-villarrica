@@ -327,8 +327,13 @@ export const MantenedorUsuariosView: React.FC = () => {
 
       await saveUsuario(newUser);
 
-      // 7. Vincular siempre RUT -> AuthEmail para inicio de sesión directo e infalible con RUT
-      await saveRutLookup(cleanedDigits, authEmail, normalizedNombre);
+      // 7. Vincular siempre RUT -> AuthEmail y directorio operativo para Conductores/TENS
+      await saveRutLookup(cleanedDigits, authEmail, normalizedNombre, {
+        rol,
+        activo: true,
+        eliminado: false,
+        rutFormatted: cleanRut,
+      });
 
       await loadUsuarios();
       setGeneratedPassword(tempPass);
@@ -448,8 +453,13 @@ export const MantenedorUsuariosView: React.FC = () => {
 
       await migrateUsuarioUid(userToEdit.id, updatedUser);
 
-      // Actualizar mapeo en rut_lookup apuntando siempre al authEmail activo en Firebase Auth
-      await saveRutLookup(cleanedDigits, finalAuthEmail, normalizedNombre);
+      // Actualizar mapeo en rut_lookup y directorio operativo
+      await saveRutLookup(cleanedDigits, finalAuthEmail, normalizedNombre, {
+        rol: editRol,
+        activo: userToEdit.activo,
+        eliminado: Boolean(userToEdit.eliminado),
+        rutFormatted: cleanRut,
+      });
 
       // Si cambió el nombre y está marcada la propagación retroactiva, actualizar historial de turnos y novedades
       let retroResumen = '';
@@ -515,11 +525,21 @@ export const MantenedorUsuariosView: React.FC = () => {
   };
 
   const handleToggleActivo = async (u: AppUser) => {
+    const nextActivo = !u.activo;
     const updatedUser: AppUser = {
       ...u,
-      activo: !u.activo
+      activo: nextActivo
     };
     await saveUsuario(updatedUser);
+    const cleanedDigits = (u.rut || '').replace(/[^0-9kK]/g, '').toLowerCase();
+    if (cleanedDigits) {
+      await saveRutLookup(
+        cleanedDigits,
+        u.authEmail || `${cleanedDigits}@hospitalvillarrica.cl`,
+        u.nombre,
+        { rol: u.rol, activo: nextActivo, eliminado: Boolean(u.eliminado), rutFormatted: formatRut(u.rut) }
+      );
+    }
     await loadUsuarios();
   };
 

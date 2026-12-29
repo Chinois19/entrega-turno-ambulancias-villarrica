@@ -10,7 +10,7 @@ import {
   updateTurnoParcial,
   saveNovedad,
   uploadSignature,
-  getUsuarios,
+  getPersonalOperativo,
 } from '../firebase/firestoreService';
 import { SignaturePad } from '../components/SignaturePad';
 import { ShiftSelector } from '../components/ShiftSelector';
@@ -148,11 +148,7 @@ export const FormularioConductorView: React.FC<FormularioConductorViewProps> = (
     const pendientes = t.filter(x => x.estado === 'pendiente_conductor' || !x.conductorSaliente);
     setTurnosAbiertos(pendientes);
 
-    const users = await getUsuarios();
-    const condList = users
-      .filter(u => u.rol === 'conductor' && u.activo && !u.eliminado)
-      .map(u => ({ rut: u.rut, nombre: formatProperName(u.nombre) }))
-      .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+    const condList = await getPersonalOperativo('conductor');
     setConductores(condList);
   };
 

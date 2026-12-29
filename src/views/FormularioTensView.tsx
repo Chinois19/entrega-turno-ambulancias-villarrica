@@ -10,7 +10,7 @@ import {
   updateTurnoParcial,
   saveNovedad,
   uploadSignature,
-  getUsuarios,
+  getPersonalOperativo,
 } from '../firebase/firestoreService';
 import { SignaturePad } from '../components/SignaturePad';
 import { ShiftSelector } from '../components/ShiftSelector';
@@ -126,11 +126,7 @@ export const FormularioTensView: React.FC<FormularioTensViewProps> = ({
     const pendientes = t.filter(x => x.estado === 'pendiente_tens' || !x.tensSaliente);
     setTurnosAbiertos(pendientes);
 
-    const users = await getUsuarios();
-    const list = users
-      .filter(u => u.rol === 'tens' && u.activo && !u.eliminado)
-      .map(u => ({ rut: u.rut, nombre: formatProperName(u.nombre) }))
-      .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+    const list = await getPersonalOperativo('tens');
     setTensList(list);
   };
 

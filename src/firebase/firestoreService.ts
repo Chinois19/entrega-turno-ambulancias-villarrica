@@ -24,7 +24,7 @@ import {
 import { db, storage } from "./config";
 import { AppUser, Ambulancia, TurnoEntrega, Novedad, TipoTurno } from "../types";
 import { AMBULANCIAS_INICIALES } from "../data/seedData";
-import { formatProperName } from "../utils/authUtils";
+import { formatProperName, formatRut } from "../utils/authUtils";
 
 function normalizeUserProfile(raw: AppUser): AppUser {
   return {
@@ -181,6 +181,7 @@ export async function eliminarCuentaUsuario(
   // 2. Registrar bloqueo en rut_lookup para impedir inicio de sesión y registro futuro
   if (cleanRut) {
     await setDoc(doc(db, "rut_lookup", cleanRut), {
+      activo: false,
       bloqueado: true,
       eliminado: true,
       motivoBaja: motivo || "Cuenta dada de baja",
@@ -207,6 +208,7 @@ export async function reactivarCuentaUsuario(uid: string, rut: string): Promise<
 
   if (cleanRut) {
     await setDoc(doc(db, "rut_lookup", cleanRut), {
+      activo: true,
       bloqueado: false,
       eliminado: false,
       actualizadoEn: serverTimestamp(),
@@ -262,15 +264,74 @@ export async function updateIsTemporaryPassword(
 }
 
 /**
- * Register or update the RUT -> Email mapping in rut_lookup
+ * Register or update the RUT -> Email mapping and safe operative directory metadata in `rut_lookup`.
+ * Never stores passwords or hashes; safe for Conductores and TENS to read for dropdown rosters.
  */
-export async function saveRutLookup(cleanRut: string, email: string, nombre?: string): Promise<void> {
-  await setDoc(doc(db, "rut_lookup", cleanRut), {
+export async function saveRutLookup(
+  cleanRut: string,
+  email: string,
+  nombre?: string,
+  meta?: { rol?: string; activo?: boolean; eliminado?: boolean; rutFormatted?: string }
+): Promise<void> {
+  const payload: Record<string, any> = {
     email: email.trim().toLowerCase(),
     rut: cleanRut,
-    nombre: nombre || '',
+    rutFormatted: meta?.rutFormatted || formatRut(cleanRut),
+    nombre: formatProperName(nombre || ''),
     actualizadoEn: serverTimestamp(),
-  }, { merge: true });
+  };
+  if (meta?.rol !== undefined) payload.rol = meta.rol;
+  if (meta?.activo !== undefined) payload.activo = meta.activo;
+  if (meta?.eliminado !== undefined) payload.eliminado = meta.eliminado;
+
+  await setDoc(doc(db, "rut_lookup", cleanRut), payload, { merge: true });
+}
+
+/**
+ * Safe operative staff directory for Conductor and TENS handover forms.
+ * Reads from `rut_lookup` (accessible to all operative roles without exposing `usuarios` credentials).
+ */
+export async function getPersonalOperativo(
+  rol: "conductor" | "tens"
+): Promise<{ rut: string; nombre: string }[]> {
+  const seen = new Map<string, { rut: string; nombre: string }>();
+
+  try {
+    const snap = await getDocs(collection(db, "rut_lookup"));
+    for (const d of snap.docs) {
+      const data = d.data() as Record<string, any>;
+      if (data.rol !== rol) continue;
+      if (data.activo === false || data.eliminado === true || data.bloqueado === true) continue;
+      const nombre = formatProperName(data.nombre);
+      const formattedRut = formatRut(data.rutFormatted || data.rut || d.id);
+      const key = formattedRut.replace(/[^0-9kK]/g, "").toLowerCase();
+      if (nombre && key) {
+        seen.set(key, { rut: formattedRut, nombre });
+      }
+    }
+  } catch (err) {
+    console.warn("Advertencia consultando directorio operativo:", err);
+  }
+
+  // Fallback for Admin/Transporte/Calidad if directory hasn't been populated for a role yet
+  if (seen.size === 0) {
+    try {
+      const users = await getUsuarios();
+      for (const u of users) {
+        if (u.rol !== rol || !u.activo || u.eliminado) continue;
+        const nombre = formatProperName(u.nombre);
+        const formattedRut = formatRut(u.rut);
+        const key = formattedRut.replace(/[^0-9kK]/g, "").toLowerCase();
+        if (nombre && key) {
+          seen.set(key, { rut: formattedRut, nombre });
+        }
+      }
+    } catch {
+      // Conductores/TENS do not have read access to `usuarios` by design
+    }
+  }
+
+  return Array.from(seen.values()).sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
 }
 
 /**
